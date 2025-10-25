@@ -68,7 +68,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
 
         // Navigate to home screen
-        Navigator.pushReplacementNamed(context, '/');
+        Navigator.pushReplacementNamed(context, '/home');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
