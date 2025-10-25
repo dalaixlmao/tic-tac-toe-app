@@ -659,11 +659,800 @@ void setupEmulators() {
 
 ---
 
+## Matchmaking Functions
+
+### joinMatchmakingQueue
+
+**Purpose**: Adds the authenticated user to the matchmaking queue to find an opponent.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| (none) | - | - | Uses authenticated user's UID from Firebase Auth context |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  status: "searching" | "already_in_queue" | "already_in_game";
+  queuePosition?: number;
+  queueSize?: number;
+  estimatedWaitSeconds?: number;
+  listenPath?: string;  // Path to listen for match results
+  gameId?: string;      // If already in game
+  message?: string;
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_database/firebase_database.dart';
+
+class MatchmakingService {
+  final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+  final database = FirebaseDatabase.instance;
+
+  Future<void> joinQueue() async {
+    try {
+      final callable = functions.httpsCallable('joinMatchmakingQueue');
+      final result = await callable.call();
+
+      if (result.data['success']) {
+        final status = result.data['status'];
+
+        if (status == 'searching') {
+          print('Searching for match...');
+          print('Queue position: ${result.data['queuePosition']}/${result.data['queueSize']}');
+          print('Estimated wait: ${result.data['estimatedWaitSeconds']} seconds');
+
+          // Listen for match results
+          final listenPath = result.data['listenPath'];
+          listenForMatch(listenPath);
+        } else if (status == 'already_in_game') {
+          print('Already in game: ${result.data['gameId']}');
+          // Navigate to game screen
+        } else if (status == 'already_in_queue') {
+          print('Already in queue');
+          // Continue listening for match
+        }
+      }
+    } on FirebaseFunctionsException catch (e) {
+      print('Error: ${e.code} - ${e.message}');
+    }
+  }
+
+  void listenForMatch(String listenPath) {
+    final ref = database.ref(listenPath);
+
+    ref.onValue.listen((event) {
+      final data = event.snapshot.value as Map<dynamic, dynamic>?;
+
+      if (data != null && data['status'] == 'matched') {
+        print('Match found!');
+        print('Game ID: ${data['gameId']}');
+        print('Opponent: ${data['opponentUsername']}');
+        print('Your symbol: ${data['symbol']}');
+
+        // Navigate to game screen
+        // Navigator.push(context, MaterialPageRoute(
+        //   builder: (context) => GameScreen(gameId: data['gameId'])
+        // ));
+      }
+    });
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated
+- `internal`: Internal server error
+
+---
+
+### leaveMatchmakingQueue
+
+**Purpose**: Removes the authenticated user from the matchmaking queue.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| (none) | - | - | Uses authenticated user's UID from Firebase Auth context |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  status: "left";
+  message: string;
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+
+Future<void> leaveQueue() async {
+  try {
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+    final callable = functions.httpsCallable('leaveMatchmakingQueue');
+
+    final result = await callable.call();
+
+    if (result.data['success']) {
+      print('Left queue: ${result.data['message']}');
+    }
+  } on FirebaseFunctionsException catch (e) {
+    print('Error: ${e.code} - ${e.message}');
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated
+- `internal`: Internal server error
+
+---
+
+### getQueueStats
+
+**Purpose**: Retrieves current matchmaking queue statistics (for debugging/monitoring).
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| (none) | - | - | Uses authenticated user's UID from Firebase Auth context |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  stats: {
+    queueSize: number;
+    averageRating: number;
+    averageWaitTimeMs: number;
+    averageWaitTimeSeconds: number;
+  };
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+
+Future<void> getQueueStatistics() async {
+  try {
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+    final callable = functions.httpsCallable('getQueueStats');
+
+    final result = await callable.call();
+
+    if (result.data['success']) {
+      final stats = result.data['stats'];
+      print('Queue size: ${stats['queueSize']}');
+      print('Average rating: ${stats['averageRating']}');
+      print('Average wait time: ${stats['averageWaitTimeSeconds']} seconds');
+    }
+  } on FirebaseFunctionsException catch (e) {
+    print('Error: ${e.code} - ${e.message}');
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated
+- `internal`: Internal server error
+
+---
+
+## Game Functions
+
+### makeMove
+
+**Purpose**: Makes a move in an active game.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| gameId | string | Yes | ID of the game to make a move in |
+| position | number | Yes | Board position (0-8) where to place the symbol |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  game: {
+    id: string;
+    playerX: string;
+    playerO: string;
+    boardState: string[];  // Array of 9 cells: ["", "X", "O", ...]
+    currentTurn: "X" | "O";
+    status: "IN_PROGRESS" | "FINISHED";
+    winner?: string;       // userId of winner (if game finished)
+    createdAt: number;     // timestamp
+    updatedAt: number;     // timestamp
+  };
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_database/firebase_database.dart';
+
+class GameService {
+  final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+  final database = FirebaseDatabase.instance;
+
+  // Listen to game state in real-time
+  void listenToGame(String gameId, Function(Map<dynamic, dynamic>) onUpdate) {
+    final ref = database.ref('active_games/$gameId');
+
+    ref.onValue.listen((event) {
+      final game = event.snapshot.value as Map<dynamic, dynamic>?;
+      if (game != null) {
+        onUpdate(game);
+      }
+    });
+  }
+
+  // Make a move
+  Future<bool> makeMove(String gameId, int position) async {
+    try {
+      final callable = functions.httpsCallable('makeMove');
+
+      final result = await callable.call({
+        'gameId': gameId,
+        'position': position,
+      });
+
+      if (result.data['success']) {
+        final game = result.data['game'];
+        print('Move made successfully');
+        print('Status: ${game['status']}');
+
+        if (game['status'] == 'FINISHED') {
+          if (game['winner'] != null) {
+            print('Winner: ${game['winner']}');
+          } else {
+            print('Game ended in a draw');
+          }
+        }
+
+        return true;
+      }
+
+      return false;
+    } on FirebaseFunctionsException catch (e) {
+      print('Error: ${e.code} - ${e.message}');
+
+      if (e.code == 'failed-precondition') {
+        // Not your turn, position occupied, etc.
+        print('Invalid move: ${e.message}');
+      }
+
+      return false;
+    }
+  }
+}
+
+// Example UI Widget
+class TicTacToeBoard extends StatelessWidget {
+  final String gameId;
+  final Map<dynamic, dynamic> gameState;
+  final String currentUserId;
+
+  TicTacToeBoard({
+    required this.gameId,
+    required this.gameState,
+    required this.currentUserId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final boardState = List<String>.from(gameState['boardState']);
+    final isMyTurn = (gameState['currentTurn'] == 'X' && gameState['playerX'] == currentUserId) ||
+                     (gameState['currentTurn'] == 'O' && gameState['playerO'] == currentUserId);
+
+    return GridView.builder(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+      ),
+      itemCount: 9,
+      itemBuilder: (context, index) {
+        return GestureDetector(
+          onTap: isMyTurn && boardState[index] == ''
+              ? () async {
+                  final gameService = GameService();
+                  await gameService.makeMove(gameId, index);
+                }
+              : null,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.black),
+            ),
+            child: Center(
+              child: Text(
+                boardState[index],
+                style: TextStyle(fontSize: 48),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated
+- `invalid-argument`: Invalid gameId or position
+- `failed-precondition`: Invalid move (not your turn, position occupied, game finished, etc.)
+- `internal`: Internal server error
+
+---
+
+### getGame
+
+**Purpose**: Retrieves the current state of an active game.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| gameId | string | Yes | ID of the game to retrieve |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  game: {
+    id: string;
+    playerX: string;
+    playerO: string;
+    boardState: string[];
+    currentTurn: "X" | "O";
+    status: "IN_PROGRESS" | "FINISHED";
+    winner?: string;
+    createdAt: number;
+    updatedAt: number;
+  };
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+
+Future<Map<dynamic, dynamic>?> getGameState(String gameId) async {
+  try {
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+    final callable = functions.httpsCallable('getGame');
+
+    final result = await callable.call({'gameId': gameId});
+
+    if (result.data['success']) {
+      return result.data['game'];
+    }
+
+    return null;
+  } on FirebaseFunctionsException catch (e) {
+    print('Error: ${e.code} - ${e.message}');
+    return null;
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated
+- `invalid-argument`: Invalid or missing gameId
+- `not-found`: Game not found or user not a player in this game
+- `internal`: Internal server error
+
+---
+
+### forfeitGame
+
+**Purpose**: Allows a player to forfeit/resign from an active game. Opponent automatically wins.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| gameId | string | Yes | ID of the game to forfeit |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  game: {
+    id: string;
+    playerX: string;
+    playerO: string;
+    boardState: string[];
+    currentTurn: "X" | "O";
+    status: "FINISHED";
+    winner: string;
+    createdAt: number;
+    updatedAt: number;
+  };
+  message: string;
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+
+Future<bool> forfeitGame(String gameId) async {
+  try {
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Forfeit Game'),
+        content: Text('Are you sure you want to forfeit? Your opponent will win.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('Forfeit', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return false;
+
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+    final callable = functions.httpsCallable('forfeitGame');
+
+    final result = await callable.call({'gameId': gameId});
+
+    if (result.data['success']) {
+      print('Game forfeited: ${result.data['message']}');
+      return true;
+    }
+
+    return false;
+  } on FirebaseFunctionsException catch (e) {
+    print('Error: ${e.code} - ${e.message}');
+    return false;
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated
+- `invalid-argument`: Invalid or missing gameId
+- `failed-precondition`: Game not found, already finished, or user not a player
+- `internal`: Internal server error
+
+---
+
+### getUserGameHistory
+
+**Purpose**: Retrieves the authenticated user's game history.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| limit | number | No | Maximum number of games to retrieve (default: 10, max: 50) |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  games: Array<{
+    id: string;
+    playerX: string;
+    playerO: string;
+    boardState: string[];
+    status: "FINISHED";
+    winner?: string;
+    createdAt: Date;
+    updatedAt: Date;
+    isWinner: boolean;
+    isDraw: boolean;
+  }>;
+  count: number;
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+
+Future<List<Map<String, dynamic>>> getGameHistory({int limit = 10}) async {
+  try {
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+    final callable = functions.httpsCallable('getUserGameHistory');
+
+    final result = await callable.call({'limit': limit});
+
+    if (result.data['success']) {
+      final games = List<Map<String, dynamic>>.from(result.data['games']);
+      print('Loaded ${result.data['count']} games');
+      return games;
+    }
+
+    return [];
+  } on FirebaseFunctionsException catch (e) {
+    print('Error: ${e.code} - ${e.message}');
+    return [];
+  }
+}
+
+// Example UI Widget
+class GameHistoryScreen extends StatefulWidget {
+  @override
+  _GameHistoryScreenState createState() => _GameHistoryScreenState();
+}
+
+class _GameHistoryScreenState extends State<GameHistoryScreen> {
+  List<Map<String, dynamic>> games = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadHistory();
+  }
+
+  Future<void> loadHistory() async {
+    setState(() => isLoading = true);
+    final history = await getGameHistory(limit: 20);
+    setState(() {
+      games = history;
+      isLoading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return Center(child: CircularProgressIndicator());
+    }
+
+    return ListView.builder(
+      itemCount: games.length,
+      itemBuilder: (context, index) {
+        final game = games[index];
+        return ListTile(
+          title: Text(game['isWinner'] ? 'Victory' : game['isDraw'] ? 'Draw' : 'Defeat'),
+          subtitle: Text('Game ID: ${game['id']}'),
+          trailing: Icon(
+            game['isWinner'] ? Icons.emoji_events : game['isDraw'] ? Icons.handshake : Icons.close,
+            color: game['isWinner'] ? Colors.green : game['isDraw'] ? Colors.grey : Colors.red,
+          ),
+        );
+      },
+    );
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated
+- `internal`: Internal server error
+
+---
+
+### getUserGameStats
+
+**Purpose**: Retrieves game statistics for the authenticated user.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| (none) | - | - | Uses authenticated user's UID from Firebase Auth context |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  stats: {
+    userId: string;
+    username: string;
+    rating: number;
+    wins: number;
+    losses: number;
+    draws: number;
+    totalGames: number;
+    winRate: number;  // Percentage (0-100)
+    currentGameId?: string;
+  };
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+
+Future<Map<String, dynamic>?> getGameStats() async {
+  try {
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+    final callable = functions.httpsCallable('getUserGameStats');
+
+    final result = await callable.call();
+
+    if (result.data['success']) {
+      final stats = result.data['stats'];
+      print('Rating: ${stats['rating']}');
+      print('Record: ${stats['wins']}W - ${stats['losses']}L - ${stats['draws']}D');
+      print('Win Rate: ${stats['winRate']}%');
+      return stats;
+    }
+
+    return null;
+  } on FirebaseFunctionsException catch (e) {
+    print('Error: ${e.code} - ${e.message}');
+    return null;
+  }
+}
+
+// Example UI Widget
+class StatsCard extends StatelessWidget {
+  final Map<String, dynamic> stats;
+
+  StatsCard({required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text('Rating: ${stats['rating']}', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Column(
+                  children: [
+                    Text('${stats['wins']}', style: TextStyle(fontSize: 20, color: Colors.green)),
+                    Text('Wins'),
+                  ],
+                ),
+                Column(
+                  children: [
+                    Text('${stats['losses']}', style: TextStyle(fontSize: 20, color: Colors.red)),
+                    Text('Losses'),
+                  ],
+                ),
+                Column(
+                  children: [
+                    Text('${stats['draws']}', style: TextStyle(fontSize: 20, color: Colors.grey)),
+                    Text('Draws'),
+                  ],
+                ),
+              ],
+            ),
+            SizedBox(height: 16),
+            Text('Win Rate: ${stats['winRate'].toStringAsFixed(1)}%'),
+            Text('Total Games: ${stats['totalGames']}'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated
+- `internal`: Internal server error
+
+---
+
+## Realtime Database Listeners
+
+### Listening to Matchmaking Results
+
+```dart
+import 'package:firebase_database/firebase_database.dart';
+
+void listenForMatchResult(String userId) {
+  final ref = FirebaseDatabase.instance.ref('matchmaking_results/$userId');
+
+  ref.onValue.listen((event) {
+    final data = event.snapshot.value as Map<dynamic, dynamic>?;
+
+    if (data != null) {
+      if (data['status'] == 'matched') {
+        print('Match found!');
+        print('Game ID: ${data['gameId']}');
+        print('Opponent: ${data['opponentUsername']}');
+        print('Your symbol: ${data['symbol']}');
+        // Navigate to game screen
+      } else if (data['status'] == 'searching') {
+        print('Still searching for opponent...');
+      }
+    }
+  });
+}
+```
+
+### Listening to Active Game State
+
+```dart
+import 'package:firebase_database/firebase_database.dart';
+
+void listenToGameState(String gameId) {
+  final ref = FirebaseDatabase.instance.ref('active_games/$gameId');
+
+  ref.onValue.listen((event) {
+    final game = event.snapshot.value as Map<dynamic, dynamic>?;
+
+    if (game != null) {
+      print('Game updated');
+      print('Current turn: ${game['currentTurn']}');
+      print('Status: ${game['status']}');
+      print('Board: ${game['boardState']}');
+
+      if (game['status'] == 'FINISHED') {
+        if (game['winner'] != null) {
+          print('Winner: ${game['winner']}');
+        } else {
+          print('Draw!');
+        }
+      }
+
+      // Update UI with new game state
+    }
+  });
+}
+```
+
+---
+
 ## Notes
 
-1. All functions are deployed to the `asia-south2` region
-2. Authentication is handled via Firebase Authentication with custom tokens
-3. User profiles are stored in Firestore under the `users` collection
-4. Always handle `FirebaseFunctionsException` for proper error management
-5. Use `FirebaseAuth.instance.currentUser` to check authentication state before calling protected endpoints
+1. All callable/HTTP functions are deployed to the `asia-south2` region
+2. Scheduled functions (`cleanupStaleQueue`, `cleanupAbandonedGames`) are deployed to the `asia-south1` region (Cloud Scheduler not available in asia-south2)
+3. Database trigger functions (`autoMatchPlayers`) are deployed to the `asia-southeast1` region (Realtime Database triggers not available in asia-south2)
+4. Authentication is handled via Firebase Authentication with custom tokens
+5. User profiles are stored in Firestore under the `users` collection
+6. Active games are stored in Realtime Database under `active_games/`
+7. Matchmaking queue is stored in Realtime Database under `matchmaking_queue/`
+8. Completed games are stored in Firestore under the `games` collection
+9. Always handle `FirebaseFunctionsException` for proper error management
+10. Use `FirebaseAuth.instance.currentUser` to check authentication state before calling protected endpoints
+11. Use Realtime Database listeners for real-time game updates and matchmaking results
+12. Matchmaking automatically finds opponents based on rating (within 200 points) and wait time
 
