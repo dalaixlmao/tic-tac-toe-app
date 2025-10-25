@@ -53,10 +53,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       if (result['success']) {
+        // Show success message with user profile info
+        final userProfile = result['userProfile'];
+        final successMessage = userProfile != null
+            ? '${result['message']}\nWelcome, ${userProfile.username}! Rating: ${userProfile.rating}'
+            : result['message'];
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result['message']),
+            content: Text(successMessage),
             backgroundColor: Colors.green,
+            duration: const Duration(seconds: 3),
           ),
         );
 

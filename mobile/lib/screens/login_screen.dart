@@ -46,12 +46,30 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       if (result['success']) {
+        // Show success message with user profile info
+        final userProfile = result['userProfile'];
+        final successMessage = userProfile != null
+            ? '${result['message']}\nWelcome back, ${userProfile.username}! Rating: ${userProfile.rating}'
+            : result['message'];
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result['message']),
+            content: Text(successMessage),
             backgroundColor: Colors.green,
+            duration: const Duration(seconds: 3),
           ),
         );
+
+        // Show profile error if any
+        if (result['profileError'] != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Note: ${result['profileError']}'),
+              backgroundColor: Colors.orange,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
 
         // Navigate to home screen
         Navigator.pushReplacementNamed(context, '/');

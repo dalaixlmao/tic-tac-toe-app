@@ -1,7 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'user_profile_service.dart';
+import '../models/user_model.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final UserProfileService _userProfileService = UserProfileService();
 
   // Get current user
   User? get currentUser => _auth.currentUser;
@@ -16,18 +19,37 @@ class AuthService {
     required String username,
   }) async {
     try {
-      // Create user with email and password
+      // Step 1: Create user with Firebase Authentication
       final UserCredential userCredential = await _auth
           .createUserWithEmailAndPassword(email: email, password: password);
+
+      final userId = userCredential.user!.uid;
 
       // Update display name with username
       await userCredential.user?.updateDisplayName(username);
 
-      return {
-        'success': true,
-        'message': 'Registration successful!',
-        'user': userCredential.user,
-      };
+      // Step 2: Create user profile in Firestore via Cloud Function
+      final profileResult = await _userProfileService.createUserProfile(
+        userId: userId,
+        email: email,
+        username: username,
+      );
+
+      if (profileResult['success']) {
+        return {
+          'success': true,
+          'message': 'Registration successful!',
+          'user': userCredential.user,
+          'userProfile': profileResult['user'] as UserModel,
+        };
+      } else {
+        // Profile creation failed - delete Firebase Auth user to maintain consistency
+        await userCredential.user?.delete();
+        return {
+          'success': false,
+          'message': 'Failed to create profile: ${profileResult['message']}',
+        };
+      }
     } on FirebaseAuthException catch (e) {
       String message;
       switch (e.code) {
@@ -55,14 +77,31 @@ class AuthService {
     required String password,
   }) async {
     try {
+      // Step 1: Sign in with Firebase Authentication
       final UserCredential userCredential = await _auth
           .signInWithEmailAndPassword(email: email, password: password);
 
-      return {
-        'success': true,
-        'message': 'Login successful!',
-        'user': userCredential.user,
-      };
+      // Step 2: Fetch user profile from Firestore via Cloud Function
+      final profileResult = await _userProfileService.getUserProfile();
+
+      if (profileResult['success']) {
+        return {
+          'success': true,
+          'message': 'Login successful!',
+          'user': userCredential.user,
+          'userProfile': profileResult['user'] as UserModel,
+        };
+      } else {
+        // Profile fetch failed but authentication succeeded
+        // Still allow login but without profile data
+        return {
+          'success': true,
+          'message': 'Login successful, but profile data unavailable',
+          'user': userCredential.user,
+          'userProfile': null,
+          'profileError': profileResult['message'],
+        };
+      }
     } on FirebaseAuthException catch (e) {
       String message;
       switch (e.code) {

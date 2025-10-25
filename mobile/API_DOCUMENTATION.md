@@ -2,36 +2,56 @@
 
 This document provides comprehensive documentation for all Firebase Cloud Functions in this project, including input/output specifications and Flutter integration examples.
 
+**Important Note**: Firebase Authentication (sign up, sign in, password management) is handled entirely on the client side using Firebase Auth SDK. The backend Cloud Functions only manage user profile data in Firestore.
+
 ---
 
-## registerUser
+## Authentication Flow
 
-**Purpose**: Creates a new user account in Firebase Authentication and stores the user profile in Firestore.
+### Client-Side (Flutter):
+1. User signs up using `FirebaseAuth.instance.createUserWithEmailAndPassword()`
+2. After successful authentication, call `createUserProfile` Cloud Function to create Firestore profile
+3. For login, use `FirebaseAuth.instance.signInWithEmailAndPassword()` directly
+4. User profile data is fetched using `getUserProfile` Cloud Function
+
+### Backend (Cloud Functions):
+- Only manages user profile data in Firestore
+- Does NOT handle Firebase Authentication operations
+- All functions require authenticated Firebase Auth token (except `createUserProfile`)
+
+---
+
+## createUserProfile
+
+**Purpose**: Creates a user profile in Firestore after successful Firebase Authentication on the client side.
 
 **Region**: asia-south2
 
-**Authentication**: Not Required (public endpoint)
+**Authentication**: Not Required (but userId must be from authenticated user)
 
 **Input Parameters**:
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
+| userId | string | Yes | Firebase Auth UID of the authenticated user |
 | email | string | Yes | User's email address (must be valid email format) |
-| password | string | Yes | User's password (minimum 6 characters) |
-| username | string | Yes | Unique username (3-20 characters, alphanumeric and underscores only) |
-| displayName | string | Yes | User's display name (2-50 characters) |
+| username | string | Yes | Unique username (minimum 3 characters, alphanumeric and underscores only) |
 
 **Output Response**:
 ```typescript
 {
   success: boolean;
-  user: {
-    uid: string;
+  message: string;
+  user?: {
+    id: string;
     email: string;
     username: string;
-    displayName: string;
-    createdAt: Timestamp;
+    rating: number;
+    wins: number;
+    losses: number;
+    draws: number;
+    createdAt: Date;
+    updatedAt: Date;
   };
-  customToken: string;
 }
 ```
 
@@ -44,36 +64,48 @@ Future<void> registerNewUser({
   required String email,
   required String password,
   required String username,
-  required String displayName,
 }) async {
   try {
+    // Step 1: Create user with Firebase Authentication
+    final userCredential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    
+    final userId = userCredential.user!.uid;
+    
+    // Step 2: Create user profile in Firestore
     final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
-    final callable = functions.httpsCallable('registerUser');
+    final callable = functions.httpsCallable('createUserProfile');
     
     final result = await callable.call({
+      'userId': userId,
       'email': email,
-      'password': password,
       'username': username,
-      'displayName': displayName,
     });
     
     if (result.data['success']) {
-      final customToken = result.data['customToken'];
       final user = result.data['user'];
-      
-      // Sign in with custom token
-      await FirebaseAuth.instance.signInWithCustomToken(customToken);
-      
-      print('Registration successful: ${user['username']}');
-      print('User ID: ${user['uid']}');
+      print('Profile created successfully: ${user['username']}');
+      print('User ID: ${user['id']}');
+      print('Initial Rating: ${user['rating']}');
+    }
+  } on FirebaseAuthException catch (e) {
+    // Handle Firebase Auth errors
+    if (e.code == 'weak-password') {
+      print('The password provided is too weak.');
+    } else if (e.code == 'email-already-in-use') {
+      print('The account already exists for that email.');
+    } else if (e.code == 'invalid-email') {
+      print('The email address is not valid.');
     }
   } on FirebaseFunctionsException catch (e) {
-    print('Error: ${e.code} - ${e.message}');
+    print('Error creating profile: ${e.code} - ${e.message}');
     
     // Handle specific error codes
     if (e.code == 'already-exists') {
-      // Email or username already in use
-      print('Account already exists: ${e.message}');
+      // Username or email already in Firestore
+      print('Profile already exists: ${e.message}');
     } else if (e.code == 'invalid-argument') {
       // Invalid input data
       print('Invalid data: ${e.message}');
@@ -88,96 +120,42 @@ Future<void> registerNewUser({
 ```
 
 **Error Codes**:
-- `already-exists`: Email or username already registered
+- `already-exists`: Email or username already registered in Firestore, or user profile already exists
 - `invalid-argument`: Invalid or missing required fields
 - `internal`: Internal server error
 
 ---
 
-## loginUser
+## ~~loginUser~~ (DEPRECATED - REMOVED)
 
-**Purpose**: Authenticates a user and generates a custom token for Firebase Authentication. Note: Password verification happens on the client side with Firebase Auth SDK.
+**This function has been removed. Use Firebase Auth SDK directly on the client side:**
 
-**Region**: asia-south2
-
-**Authentication**: Not Required (public endpoint)
-
-**Input Parameters**:
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| email | string | Yes | User's registered email address |
-| password | string | Yes | User's password |
-
-**Output Response**:
-```typescript
-{
-  success: boolean;
-  user: {
-    uid: string;
-    email: string;
-    username: string;
-    displayName: string;
-    createdAt: Timestamp;
-    gamesPlayed?: number;
-    gamesWon?: number;
-  };
-  customToken: string;
-}
-```
-
-**Flutter Usage Example**:
 ```dart
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-Future<void> loginExistingUser({
+Future<void> loginUser({
   required String email,
   required String password,
 }) async {
   try {
-    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
-    final callable = functions.httpsCallable('loginUser');
-    
-    final result = await callable.call({
-      'email': email,
-      'password': password,
-    });
-    
-    if (result.data['success']) {
-      final customToken = result.data['customToken'];
-      final user = result.data['user'];
-      
-      // Sign in with custom token
-      await FirebaseAuth.instance.signInWithCustomToken(customToken);
-      
-      print('Login successful: ${user['username']}');
-      print('Games played: ${user['gamesPlayed'] ?? 0}');
-      print('Games won: ${user['gamesWon'] ?? 0}');
+    await FirebaseAuth.instance.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+    print('Login successful');
+  } on FirebaseAuthException catch (e) {
+    if (e.code == 'user-not-found') {
+      print('No user found for that email.');
+    } else if (e.code == 'wrong-password') {
+      print('Wrong password provided.');
+    } else if (e.code == 'invalid-email') {
+      print('Invalid email address.');
+    } else if (e.code == 'user-disabled') {
+      print('This user account has been disabled.');
     }
-  } on FirebaseFunctionsException catch (e) {
-    print('Error: ${e.code} - ${e.message}');
-    
-    // Handle specific error codes
-    if (e.code == 'not-found') {
-      // User doesn't exist
-      print('User not found. Please register first.');
-    } else if (e.code == 'invalid-argument') {
-      // Invalid credentials
-      print('Invalid email or password');
-    } else if (e.code == 'internal') {
-      // Server error
-      print('Server error: ${e.message}');
-    }
-  } catch (e) {
-    print('Unknown error: $e');
   }
 }
 ```
-
-**Error Codes**:
-- `not-found`: User account not found
-- `invalid-argument`: Invalid email or password format
-- `internal`: Internal server error
 
 ---
 
@@ -192,21 +170,23 @@ Future<void> loginExistingUser({
 **Input Parameters**:
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| (none) | - | - | Uses authenticated user's UID from context |
+| (none) | - | - | Uses authenticated user's UID from Firebase Auth context |
 
 **Output Response**:
 ```typescript
 {
   success: boolean;
   user: {
-    uid: string;
+    id: string;
     email: string;
     username: string;
-    displayName: string;
-    createdAt: Timestamp;
-    gamesPlayed?: number;
-    gamesWon?: number;
-    lastLoginAt?: Timestamp;
+    rating: number;
+    wins: number;
+    losses: number;
+    draws: number;
+    currentGameId?: string;
+    createdAt: Date;
+    updatedAt: Date;
   };
 }
 ```
@@ -234,11 +214,12 @@ Future<Map<String, dynamic>?> fetchUserProfile() async {
     if (result.data['success']) {
       final user = result.data['user'];
       
-      print('Profile loaded: ${user['displayName']}');
-      print('Username: ${user['username']}');
+      print('Profile loaded: ${user['username']}');
       print('Email: ${user['email']}');
-      print('Games played: ${user['gamesPlayed'] ?? 0}');
-      print('Games won: ${user['gamesWon'] ?? 0}');
+      print('Rating: ${user['rating']}');
+      print('Wins: ${user['wins']}');
+      print('Losses: ${user['losses']}');
+      print('Draws: ${user['draws']}');
       
       return user as Map<String, dynamic>;
     }
@@ -252,6 +233,9 @@ Future<Map<String, dynamic>?> fetchUserProfile() async {
       // User not logged in
       print('Please log in to view profile');
       // Navigate to login screen
+    } else if (e.code == 'not-found') {
+      // Profile doesn't exist in Firestore
+      print('Profile not found. Please create a profile first.');
     } else if (e.code == 'internal') {
       // Server error
       print('Failed to load profile: ${e.message}');
@@ -304,9 +288,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Column(
       children: [
         Text('Username: ${userProfile!['username']}'),
-        Text('Display Name: ${userProfile!['displayName']}'),
-        Text('Games Played: ${userProfile!['gamesPlayed'] ?? 0}'),
-        Text('Games Won: ${userProfile!['gamesWon'] ?? 0}'),
+        Text('Email: ${userProfile!['email']}'),
+        Text('Rating: ${userProfile!['rating']}'),
+        Text('Record: ${userProfile!['wins']}W - ${userProfile!['losses']}L - ${userProfile!['draws']}D'),
       ],
     );
   }
@@ -315,13 +299,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 **Error Codes**:
 - `unauthenticated`: User must be authenticated to access profile
+- `not-found`: User profile not found in Firestore
 - `internal`: Internal server error
 
 ---
 
-## deleteUserAccount
+## updateUserProfile
 
-**Purpose**: Permanently deletes the authenticated user's account from both Firebase Authentication and Firestore.
+**Purpose**: Updates the authenticated user's profile information in Firestore.
 
 **Region**: asia-south2
 
@@ -330,7 +315,115 @@ class _ProfileScreenState extends State<ProfileScreen> {
 **Input Parameters**:
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| (none) | - | - | Uses authenticated user's UID from context |
+| username | string | No | New username (minimum 3 characters, alphanumeric and underscores only) |
+| email | string | No | New email address (must be valid email format) |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  message: string;
+  user: {
+    id: string;
+    email: string;
+    username: string;
+    rating: number;
+    wins: number;
+    losses: number;
+    draws: number;
+    currentGameId?: string;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+Future<bool> updateProfile({
+  String? newUsername,
+  String? newEmail,
+}) async {
+  try {
+    // Ensure user is authenticated
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      print('User not authenticated');
+      return false;
+    }
+    
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+    final callable = functions.httpsCallable('updateUserProfile');
+    
+    // Build update data (only include fields that are being updated)
+    final Map<String, dynamic> updateData = {};
+    if (newUsername != null) updateData['username'] = newUsername;
+    if (newEmail != null) updateData['email'] = newEmail;
+    
+    if (updateData.isEmpty) {
+      print('No updates provided');
+      return false;
+    }
+    
+    final result = await callable.call(updateData);
+    
+    if (result.data['success']) {
+      final user = result.data['user'];
+      print('Profile updated successfully');
+      print('New username: ${user['username']}');
+      print('New email: ${user['email']}');
+      return true;
+    }
+    
+    return false;
+  } on FirebaseFunctionsException catch (e) {
+    print('Error: ${e.code} - ${e.message}');
+    
+    // Handle specific error codes
+    if (e.code == 'unauthenticated') {
+      print('Please log in to update profile');
+    } else if (e.code == 'not-found') {
+      print('Profile not found');
+    } else if (e.code == 'already-exists') {
+      print('Username or email already taken: ${e.message}');
+    } else if (e.code == 'invalid-argument') {
+      print('Invalid data: ${e.message}');
+    } else if (e.code == 'internal') {
+      print('Failed to update profile: ${e.message}');
+    }
+    
+    return false;
+  } catch (e) {
+    print('Unknown error: $e');
+    return false;
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated to update profile
+- `not-found`: User profile not found in Firestore
+- `already-exists`: Username or email already taken by another user
+- `invalid-argument`: Invalid or missing required fields
+- `internal`: Internal server error
+
+---
+
+## deleteUserProfile
+
+**Purpose**: Permanently deletes the authenticated user's profile from Firestore only. Firebase Authentication deletion must be handled on the client side.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| (none) | - | - | Uses authenticated user's UID from Firebase Auth context |
 
 **Output Response**:
 ```typescript
@@ -345,7 +438,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-Future<bool> deleteCurrentUserAccount() async {
+Future<bool> deleteCurrentUserAccount(BuildContext context) async {
   try {
     // Ensure user is authenticated
     final currentUser = FirebaseAuth.instance.currentUser;
@@ -377,22 +470,33 @@ Future<bool> deleteCurrentUserAccount() async {
       return false;
     }
     
+    // Step 1: Delete profile from Firestore
     final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
-    final callable = functions.httpsCallable('deleteUserAccount');
+    final callable = functions.httpsCallable('deleteUserProfile');
     
-    // No parameters needed - uses authenticated user's context
     final result = await callable.call();
     
     if (result.data['success']) {
-      print('Account deleted: ${result.data['message']}');
+      print('Profile deleted: ${result.data['message']}');
       
-      // Sign out the user
-      await FirebaseAuth.instance.signOut();
+      // Step 2: Delete from Firebase Authentication
+      await currentUser.delete();
       
-      // Navigate to welcome/login screen
+      // Step 3: Navigate to welcome/login screen
       // Navigator.of(context).pushReplacementNamed('/welcome');
       
       return true;
+    }
+    
+    return false;
+  } on FirebaseAuthException catch (e) {
+    print('Auth Error: ${e.code} - ${e.message}');
+    
+    // Handle Firebase Auth errors
+    if (e.code == 'requires-recent-login') {
+      // User needs to re-authenticate before deleting account
+      print('Please log in again before deleting your account');
+      // Prompt user to re-authenticate
     }
     
     return false;
@@ -401,11 +505,9 @@ Future<bool> deleteCurrentUserAccount() async {
     
     // Handle specific error codes
     if (e.code == 'unauthenticated') {
-      // User not logged in
       print('Please log in to delete account');
     } else if (e.code == 'internal') {
-      // Server error
-      print('Failed to delete account: ${e.message}');
+      print('Failed to delete profile: ${e.message}');
     }
     
     return false;
