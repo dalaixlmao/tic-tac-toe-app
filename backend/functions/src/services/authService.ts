@@ -1,17 +1,13 @@
-import { auth } from "../config/firebase";
 import { UserRepository } from "../repository/userRepository";
 import { User } from "../models/user";
-import { RegisterRequest, LoginRequest } from "../models/authRequest";
-import { RegisterResponse, LoginResponse } from "../models/authResponse";
-import {
-  isValidEmail,
-  isValidPassword,
-  isValidUsername,
-} from "../utils/validators";
+import { RegisterRequest } from "../models/authRequest";
+import { RegisterResponse } from "../models/authResponse";
+import { isValidEmail, isValidUsername } from "../utils/validators";
 
 /**
- * Service class for authentication operations
- * Handles business logic for user registration and login
+ * Service class for user profile operations
+ * Handles business logic for user profile management in Firestore only
+ * Note: Firebase Authentication is handled on the client side
  */
 export class AuthService {
   private userRepository: UserRepository;
@@ -21,10 +17,10 @@ export class AuthService {
   }
 
   /**
-   * Register a new user
-   * Creates user in Firebase Authentication and stores profile in Firestore
-   * @param registerData - Registration data containing email, password, username
-   * @returns RegisterResponse with user data and custom token
+   * Create user profile in Firestore
+   * This is called after successful Firebase Authentication on the client side
+   * @param registerData - Registration data containing userId, email, username
+   * @returns RegisterResponse with user data
    */
   async registerUser(registerData: RegisterRequest): Promise<RegisterResponse> {
     // Validate input data
@@ -32,14 +28,22 @@ export class AuthService {
       throw new Error("Invalid email format");
     }
 
-    if (!isValidPassword(registerData.password)) {
-      throw new Error("Password must be at least 6 characters");
-    }
-
     if (!isValidUsername(registerData.username)) {
       throw new Error(
         "Username must be 3-20 characters and contain only letters, numbers, and underscores"
       );
+    }
+
+    if (!registerData.userId) {
+      throw new Error("User ID is required");
+    }
+
+    // Check if user profile already exists
+    const existingUser = await this.userRepository.getUserById(
+      registerData.userId
+    );
+    if (existingUser) {
+      throw new Error("User profile already exists");
     }
 
     // Check if email already exists in Firestore
@@ -59,16 +63,9 @@ export class AuthService {
     }
 
     try {
-      // Create user in Firebase Authentication
-      const userRecord = await auth.createUser({
-        email: registerData.email,
-        password: registerData.password,
-        displayName: registerData.username,
-      });
-
       // Create user profile in Firestore
       const userData: Partial<User> = {
-        id: userRecord.uid,
+        id: registerData.userId,
         email: registerData.email,
         username: registerData.username,
         rating: 1000,
@@ -79,62 +76,13 @@ export class AuthService {
 
       const user = await this.userRepository.createUser(userData);
 
-      // Generate custom token for client-side authentication
-      const customToken = await auth.createCustomToken(userRecord.uid);
-
       return {
         success: true,
-        message: "User registered successfully",
+        message: "User profile created successfully",
         user,
-        customToken,
       };
     } catch (error: any) {
-      // Handle Firebase Auth errors
-      if (error.code === "auth/email-already-exists") {
-        throw new Error("Email already registered in authentication system");
-      }
-      throw new Error(`Registration failed: ${error.message}`);
-    }
-  }
-
-  /**
-   * Login user
-   * Verifies user exists and generates custom token
-   * Note: Password verification happens on client side with Firebase Auth
-   * @param loginData - Login data containing email
-   * @returns LoginResponse with user data and custom token
-   */
-  async loginUser(loginData: LoginRequest): Promise<LoginResponse> {
-    // Validate email format
-    if (!isValidEmail(loginData.email)) {
-      throw new Error("Invalid email format");
-    }
-
-    try {
-      // Get user by email from Firebase Auth
-      const userRecord = await auth.getUserByEmail(loginData.email);
-
-      // Get user profile from Firestore
-      const user = await this.userRepository.getUserById(userRecord.uid);
-
-      if (!user) {
-        throw new Error("User profile not found");
-      }
-
-      // Generate custom token for client-side authentication
-      const customToken = await auth.createCustomToken(userRecord.uid);
-
-      return {
-        success: true,
-        message: "Login successful",
-        user,
-        customToken,
-      };
-    } catch (error: any) {
-      if (error.code === "auth/user-not-found") {
-        throw new Error("User not found");
-      }
-      throw new Error(`Login failed: ${error.message}`);
+      throw new Error(`Profile creation failed: ${error.message}`);
     }
   }
 
@@ -154,33 +102,74 @@ export class AuthService {
   }
 
   /**
-   * Verify user exists in Firebase Auth
-   * @param userId - User ID to verify
-   * @returns True if user exists
+   * Update user profile
+   * @param userId - User ID to update
+   * @param updates - Partial user data to update
+   * @returns Updated user profile
    */
-  async verifyUserExists(userId: string): Promise<boolean> {
-    try {
-      await auth.getUser(userId);
-      return true;
-    } catch (error) {
-      return false;
+  async updateUserProfile(
+    userId: string,
+    updates: Partial<User>
+  ): Promise<User> {
+    const user = await this.userRepository.getUserById(userId);
+
+    if (!user) {
+      throw new Error("User not found");
     }
+
+    // Validate username if being updated
+    if (updates.username && updates.username !== user.username) {
+      if (!isValidUsername(updates.username)) {
+        throw new Error(
+          "Username must be 3-20 characters and contain only letters, numbers, and underscores"
+        );
+      }
+
+      // Check if new username is already taken
+      const existingUser = await this.userRepository.getUserByUsername(
+        updates.username
+      );
+      if (existingUser && existingUser.id !== userId) {
+        throw new Error("Username already taken");
+      }
+    }
+
+    // Validate email if being updated
+    if (updates.email && updates.email !== user.email) {
+      if (!isValidEmail(updates.email)) {
+        throw new Error("Invalid email format");
+      }
+
+      // Check if new email is already taken
+      const existingUser = await this.userRepository.getUserByEmail(
+        updates.email
+      );
+      if (existingUser && existingUser.id !== userId) {
+        throw new Error("Email already registered");
+      }
+    }
+
+    await this.userRepository.updateUser(userId, updates);
+    const updatedUser = await this.userRepository.getUserById(userId);
+
+    if (!updatedUser) {
+      throw new Error("Failed to fetch updated user");
+    }
+
+    return updatedUser;
   }
 
   /**
-   * Delete user account
-   * Removes user from both Firebase Auth and Firestore
+   * Delete user profile from Firestore
+   * Note: Firebase Authentication deletion should be handled on client side
    * @param userId - User ID to delete
    */
   async deleteUserAccount(userId: string): Promise<void> {
     try {
-      // Delete from Firebase Auth
-      await auth.deleteUser(userId);
-
-      // Delete from Firestore
+      // Delete from Firestore only
       await this.userRepository.deleteUser(userId);
     } catch (error: any) {
-      throw new Error(`Failed to delete user: ${error.message}`);
+      throw new Error(`Failed to delete user profile: ${error.message}`);
     }
   }
 }

@@ -6,14 +6,15 @@ import {
 import { AuthService } from "../services/authService";
 import {
   registerRequestSchema,
-  loginRequestSchema,
+  updateProfileRequestSchema,
 } from "../models/authRequest";
 
 /**
- * Cloud Function for user registration
- * Creates user in Firebase Auth and stores profile in Firestore
+ * Cloud Function to create user profile in Firestore
+ * This should be called after successful Firebase Authentication on client side
+ * Note: Firebase Authentication is handled on the client side
  */
-export const registerUser = onCall(
+export const createUserProfile = onCall(
   { region: "asia-south2" },
   async (request: CallableRequest) => {
     try {
@@ -31,13 +32,13 @@ export const registerUser = onCall(
 
       const registerData = validationResult.data;
 
-      // Call service to register user
+      // Call service to create user profile
       const authService = new AuthService();
       const result = await authService.registerUser(registerData);
 
       return result;
     } catch (error: any) {
-      console.error("Error registering user:", error);
+      console.error("Error creating user profile:", error);
 
       // Handle specific error cases
       if (error.message.includes("Email already")) {
@@ -48,55 +49,18 @@ export const registerUser = onCall(
         throw new HttpsError("already-exists", error.message);
       }
 
-      if (error.message.includes("Invalid")) {
-        throw new HttpsError("invalid-argument", error.message);
-      }
-
-      throw new HttpsError("internal", `Registration failed: ${error.message}`);
-    }
-  }
-);
-
-/**
- * Cloud Function for user login
- * Verifies user exists and generates custom token
- * Note: Actual password verification happens on client side with Firebase Auth SDK
- */
-export const loginUser = onCall(
-  { region: "asia-south2" },
-  async (request: CallableRequest) => {
-    try {
-      // Validate request data
-      const validationResult = loginRequestSchema.safeParse(request.data);
-
-      if (!validationResult.success) {
-        throw new HttpsError(
-          "invalid-argument",
-          `Invalid request data: ${validationResult.error.issues
-            .map((e: any) => e.message)
-            .join(", ")}`
-        );
-      }
-
-      const loginData = validationResult.data;
-
-      // Call service to login user
-      const authService = new AuthService();
-      const result = await authService.loginUser(loginData);
-
-      return result;
-    } catch (error: any) {
-      console.error("Error logging in user:", error);
-
-      if (error.message.includes("not found")) {
-        throw new HttpsError("not-found", "User not found");
+      if (error.message.includes("already exists")) {
+        throw new HttpsError("already-exists", error.message);
       }
 
       if (error.message.includes("Invalid")) {
         throw new HttpsError("invalid-argument", error.message);
       }
 
-      throw new HttpsError("internal", `Login failed: ${error.message}`);
+      throw new HttpsError(
+        "internal",
+        `Profile creation failed: ${error.message}`
+      );
     }
   }
 );
@@ -127,6 +91,10 @@ export const getUserProfile = onCall(
     } catch (error: any) {
       console.error("Error getting user profile:", error);
 
+      if (error.message.includes("not found")) {
+        throw new HttpsError("not-found", "User profile not found");
+      }
+
       throw new HttpsError(
         "internal",
         `Failed to get user profile: ${error.message}`
@@ -136,10 +104,76 @@ export const getUserProfile = onCall(
 );
 
 /**
- * Cloud Function to delete user account
+ * Cloud Function to update user profile
  * Requires authentication
  */
-export const deleteUserAccount = onCall(
+export const updateUserProfile = onCall(
+  { region: "asia-south2" },
+  async (request: CallableRequest) => {
+    // Check authentication
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "User must be authenticated");
+    }
+
+    try {
+      // Validate request data
+      const validationResult = updateProfileRequestSchema.safeParse(
+        request.data
+      );
+
+      if (!validationResult.success) {
+        throw new HttpsError(
+          "invalid-argument",
+          `Invalid request data: ${validationResult.error.issues
+            .map((e: any) => e.message)
+            .join(", ")}`
+        );
+      }
+
+      const userId = request.auth.uid;
+      const updates = validationResult.data;
+
+      // Call service to update user profile
+      const authService = new AuthService();
+      const user = await authService.updateUserProfile(userId, updates);
+
+      return {
+        success: true,
+        message: "Profile updated successfully",
+        user,
+      };
+    } catch (error: any) {
+      console.error("Error updating user profile:", error);
+
+      if (error.message.includes("not found")) {
+        throw new HttpsError("not-found", "User profile not found");
+      }
+
+      if (
+        error.message.includes("already taken") ||
+        error.message.includes("already registered")
+      ) {
+        throw new HttpsError("already-exists", error.message);
+      }
+
+      if (error.message.includes("Invalid")) {
+        throw new HttpsError("invalid-argument", error.message);
+      }
+
+      throw new HttpsError(
+        "internal",
+        `Failed to update user profile: ${error.message}`
+      );
+    }
+  }
+);
+
+/**
+ * Cloud Function to delete user profile from Firestore
+ * Requires authentication
+ * Note: Firebase Authentication deletion should be handled on client side
+ */
+export const deleteUserProfile = onCall(
   { region: "asia-south2" },
   async (request: CallableRequest) => {
     // Check authentication
@@ -150,20 +184,20 @@ export const deleteUserAccount = onCall(
     try {
       const userId = request.auth.uid;
 
-      // Call service to delete user account
+      // Call service to delete user profile
       const authService = new AuthService();
       await authService.deleteUserAccount(userId);
 
       return {
         success: true,
-        message: "User account deleted successfully",
+        message: "User profile deleted successfully",
       };
     } catch (error: any) {
-      console.error("Error deleting user account:", error);
+      console.error("Error deleting user profile:", error);
 
       throw new HttpsError(
         "internal",
-        `Failed to delete user account: ${error.message}`
+        `Failed to delete user profile: ${error.message}`
       );
     }
   }
