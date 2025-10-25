@@ -90,8 +90,16 @@ export class UserRepository {
    * @param updates - Partial user data to update
    */
   async updateUser(userId: string, updates: Partial<User>): Promise<void> {
+    // Filter out undefined values to avoid Firestore errors
+    const filteredUpdates: Record<string, any> = {};
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value !== undefined) {
+        filteredUpdates[key] = value;
+      }
+    });
+
     await this.collection.doc(userId).update({
-      ...updates,
+      ...filteredUpdates,
       updatedAt: new Date(),
     });
   }

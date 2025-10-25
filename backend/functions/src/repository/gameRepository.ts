@@ -192,9 +192,22 @@ export class GameRepository {
     gameId: string,
     transactionFn: (currentData: any) => any
   ): Promise<{ committed: boolean; snapshot: any }> {
-    const result = await this.realtimeGamesRef
-      .child(gameId)
-      .transaction(transactionFn);
-    return result;
+    console.log("🔧 Starting transaction for game:", gameId);
+
+    try {
+      const result = await this.realtimeGamesRef
+        .child(gameId)
+        .transaction(transactionFn);
+
+      console.log("🔧 Transaction completed:", {
+        committed: result.committed,
+        hasSnapshot: !!result.snapshot,
+      });
+
+      return result;
+    } catch (error) {
+      console.error("🔧 Transaction error:", error);
+      throw error;
+    }
   }
 }

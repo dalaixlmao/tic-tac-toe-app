@@ -37,66 +37,96 @@ export class GameService {
       throw new Error("Invalid board position. Must be between 0 and 8.");
     }
 
-    // Use transaction for atomic update
-    const result = await this.gameRepository.transactionOnActiveGame(
+    // First, get the game to check state before transaction
+    const currentGame = await this.gameRepository.getActiveGame(gameId);
+
+    console.log("🎮 makeMove Debug:", {
       gameId,
-      (game) => {
-        if (!game) {
-          return; // Abort - game doesn't exist
-        }
+      userId,
+      position,
+      currentGame: currentGame
+        ? {
+            playerX: currentGame.playerX,
+            playerO: currentGame.playerO,
+            currentTurn: currentGame.currentTurn,
+            status: currentGame.status,
+            boardState: currentGame.boardState,
+          }
+        : null,
+    });
 
-        if (game.status !== "IN_PROGRESS") {
-          return; // Abort - game is finished
-        }
-
-        // Determine player's symbol
-        let playerSymbol: "X" | "O";
-        if (game.playerX === userId) {
-          playerSymbol = "X";
-        } else if (game.playerO === userId) {
-          playerSymbol = "O";
-        } else {
-          return; // Abort - not a player in this game
-        }
-
-        // Check if it's player's turn
-        if (game.currentTurn !== playerSymbol) {
-          return; // Abort - not your turn
-        }
-
-        // Check if position is empty
-        if (game.boardState[position] !== "") {
-          return; // Abort - position occupied
-        }
-
-        // Make the move
-        game.boardState[position] = playerSymbol;
-        game.updatedAt = Date.now();
-
-        // Check for winner or draw
-        const winner = checkWinner(game.boardState);
-        const isDrawResult = !winner && isDraw(game.boardState);
-
-        if (winner) {
-          game.status = "FINISHED";
-          game.winner = game[`player${winner}`]; // Convert 'X' -> playerX userId
-        } else if (isDrawResult) {
-          game.status = "FINISHED";
-          // winner remains undefined for draw
-        } else {
-          // Switch turn
-          game.currentTurn = playerSymbol === "X" ? "O" : "X";
-        }
-
-        return game;
-      }
-    );
-
-    if (!result.committed) {
-      throw new Error("Move failed - invalid game state or not your turn");
+    // Validate game exists
+    if (!currentGame) {
+      throw new Error("Game not found or has been deleted");
     }
 
-    const updatedGame = result.snapshot.val();
+    // Validate game status
+    if (currentGame.status !== "IN_PROGRESS") {
+      throw new Error(
+        `Game is not in progress (status: ${currentGame.status})`
+      );
+    }
+
+    // Determine player's symbol
+    let playerSymbol: "X" | "O";
+    if (currentGame.playerX === userId) {
+      playerSymbol = "X";
+    } else if (currentGame.playerO === userId) {
+      playerSymbol = "O";
+    } else {
+      throw new Error("You are not a player in this game");
+    }
+
+    console.log("✅ Player symbol determined:", playerSymbol);
+    console.log("🎯 Current turn:", currentGame.currentTurn);
+
+    // Check if it's player's turn
+    if (currentGame.currentTurn !== playerSymbol) {
+      throw new Error(
+        `Not your turn (current turn: ${currentGame.currentTurn}, your symbol: ${playerSymbol})`
+      );
+    }
+
+    // Check if position is empty
+    if (currentGame.boardState[position] !== "") {
+      throw new Error(`Position ${position} is already occupied`);
+    }
+
+    console.log("✅ All validations passed, making move");
+
+    // Make the move
+    const updatedBoardState = [...currentGame.boardState];
+    updatedBoardState[position] = playerSymbol;
+
+    // Check for winner or draw
+    const winner = checkWinner(updatedBoardState);
+    const isDrawResult = !winner && isDraw(updatedBoardState);
+
+    let updatedGame: any = {
+      ...currentGame,
+      boardState: updatedBoardState,
+      updatedAt: Date.now(),
+    };
+
+    if (winner) {
+      updatedGame.status = "FINISHED";
+      updatedGame.winner = currentGame[`player${winner}`]; // Convert 'X' -> playerX userId
+    } else if (isDrawResult) {
+      updatedGame.status = "FINISHED";
+      // winner remains undefined for draw
+    } else {
+      // Switch turn
+      updatedGame.currentTurn = playerSymbol === "X" ? "O" : "X";
+    }
+
+    console.log("📝 Updating game with:", {
+      boardState: updatedGame.boardState,
+      currentTurn: updatedGame.currentTurn,
+      status: updatedGame.status,
+    });
+
+    // Update the game in Realtime Database
+    await this.gameRepository.updateActiveGame(gameId, updatedGame);
 
     // If game finished, update player stats and save to Firestore
     if (updatedGame.status === "FINISHED") {
