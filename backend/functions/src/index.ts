@@ -7,3 +7,9 @@
 
 // Export authentication functions
 export * from "./controllers/authController";
+
+// Export matchmaking functions
+export * from "./controllers/matchmakingController";
+
+// Export game functions
+export * from "./controllers/gameController";

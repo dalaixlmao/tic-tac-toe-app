@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { cellValueSchema } from "./cellValue";
 
-const gameSchema = {
+const gameSchema = z.object({
   id: z.string(),
   playerX: z.string(),
   playerO: z.string(),
@@ -11,7 +11,7 @@ const gameSchema = {
   winner: z.string().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
-};
+});
 
 export type Game = z.infer<typeof gameSchema>;
 export { gameSchema };
