@@ -1,8 +1,0 @@
-enum GameResult {
-  PLAYER_X_WIN = "PLAYER_X_WIN",
-  PLAYER_O_WIN = "PLAYER_O_WIN",
-  DRAW = "DRAW",
-  TIMEOUT = "TIMEOUT",
-  ABANDONED = "ABANDONED",
-  PENDING = "PENDING",
-}

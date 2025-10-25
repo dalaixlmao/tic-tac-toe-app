@@ -1,19 +1,17 @@
-type Game = {
-  id: string;
-  playerX: string;
-  playerO: string;
-  playerXRating: number;
-  playerORating: number;
-  board: GameSymbol[][];
-  currentTurn: GameSymbol;
-  moveCount: number;
-  status: GameStatus;
-  result: GameResult;
-  startedAt: Date;
-  turnDeadline: Date;
-  moveHistory: Move[];
-  version: number;
-  winner?: string;
-  lastMoveAt?: Date;
-  completedAt?: Date;
+import { z } from "zod";
+import { cellValueSchema } from "./cellValue";
+
+const gameSchema = {
+  id: z.string(),
+  playerX: z.string(),
+  playerO: z.string(),
+  boardState: z.array(cellValueSchema).length(9).default(Array(9).fill("")),
+  currentTurn: z.enum(["X", "O"]),
+  status: z.enum(["IN_PROGRESS", "FINISHED"]),
+  winner: z.string().optional(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
 };
+
+export type Game = z.infer<typeof gameSchema>;
+export { gameSchema };
