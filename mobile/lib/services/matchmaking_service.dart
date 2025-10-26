@@ -1,6 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import '../config/app_config.dart';
 
 /// Service for handling matchmaking operations
 ///
@@ -11,9 +12,9 @@ class MatchmakingService {
   factory MatchmakingService() => _instance;
   MatchmakingService._internal();
 
-  // Firebase Functions instance configured for asia-south2 region
+  // Firebase Functions instance configured for the region from environment variables
   final FirebaseFunctions _functions = FirebaseFunctions.instanceFor(
-    region: 'asia-south2',
+    region: AppConfig.firebaseFunctionsRegion,
   );
 
   // Firebase Realtime Database instance
@@ -141,10 +142,7 @@ class MatchmakingService {
 
       if (data['success'] == true) {
         final stats = Map<String, dynamic>.from(data['stats'] as Map);
-        return {
-          'success': true,
-          'stats': stats,
-        };
+        return {'success': true, 'stats': stats};
       }
 
       return {
@@ -205,5 +203,3 @@ class MatchmakingService {
     }
   }
 }
-
-

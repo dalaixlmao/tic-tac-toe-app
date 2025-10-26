@@ -3,6 +3,7 @@
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
+import 'config/app_config.dart';
 
 /// Default [FirebaseOptions] for use with your Firebase apps.
 ///
@@ -40,54 +41,54 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCIFoJ3Gk3z1itkJ7ErFd2iNAd_SKqkTfw',
-    appId: '1:363851210747:web:a08293dac6bea0f0f3b55e',
-    messagingSenderId: '363851210747',
-    projectId: 'tic-tac-toe-6d2c2',
-    authDomain: 'tic-tac-toe-6d2c2.firebaseapp.com',
-    databaseURL: 'https://tic-tac-toe-6d2c2-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'tic-tac-toe-6d2c2.firebasestorage.app',
-    measurementId: 'G-EJP5X55BMW',
+  static FirebaseOptions get web => FirebaseOptions(
+    apiKey: AppConfig.firebaseWebApiKey,
+    appId: AppConfig.firebaseWebAppId,
+    messagingSenderId: AppConfig.firebaseMessagingSenderId,
+    projectId: AppConfig.firebaseProjectId,
+    authDomain: AppConfig.firebaseAuthDomain,
+    databaseURL: AppConfig.firebaseDatabaseUrl,
+    storageBucket: AppConfig.firebaseStorageBucket,
+    measurementId: AppConfig.firebaseWebMeasurementId,
   );
 
-  static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDFvh2AIW5Qc-_c_7giG_wGLzD2yqaORuc',
-    appId: '1:363851210747:android:6cf48e388b7173c3f3b55e',
-    messagingSenderId: '363851210747',
-    projectId: 'tic-tac-toe-6d2c2',
-    databaseURL: 'https://tic-tac-toe-6d2c2-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'tic-tac-toe-6d2c2.firebasestorage.app',
+  static FirebaseOptions get android => FirebaseOptions(
+    apiKey: AppConfig.firebaseAndroidApiKey,
+    appId: AppConfig.firebaseAndroidAppId,
+    messagingSenderId: AppConfig.firebaseMessagingSenderId,
+    projectId: AppConfig.firebaseProjectId,
+    databaseURL: AppConfig.firebaseDatabaseUrl,
+    storageBucket: AppConfig.firebaseStorageBucket,
   );
 
-  static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDFhzaeKUEzoUSUGowLjTX2bq5sCKoDVHg',
-    appId: '1:363851210747:ios:f9c9c49d7d6ce13ff3b55e',
-    messagingSenderId: '363851210747',
-    projectId: 'tic-tac-toe-6d2c2',
-    databaseURL: 'https://tic-tac-toe-6d2c2-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'tic-tac-toe-6d2c2.firebasestorage.app',
-    iosBundleId: 'com.example.mobile',
+  static FirebaseOptions get ios => FirebaseOptions(
+    apiKey: AppConfig.firebaseIosApiKey,
+    appId: AppConfig.firebaseIosAppId,
+    messagingSenderId: AppConfig.firebaseMessagingSenderId,
+    projectId: AppConfig.firebaseProjectId,
+    databaseURL: AppConfig.firebaseDatabaseUrl,
+    storageBucket: AppConfig.firebaseStorageBucket,
+    iosBundleId: AppConfig.firebaseIosBundleId,
   );
 
-  static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyDFhzaeKUEzoUSUGowLjTX2bq5sCKoDVHg',
-    appId: '1:363851210747:ios:f9c9c49d7d6ce13ff3b55e',
-    messagingSenderId: '363851210747',
-    projectId: 'tic-tac-toe-6d2c2',
-    databaseURL: 'https://tic-tac-toe-6d2c2-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'tic-tac-toe-6d2c2.firebasestorage.app',
-    iosBundleId: 'com.example.mobile',
+  static FirebaseOptions get macos => FirebaseOptions(
+    apiKey: AppConfig.firebaseIosApiKey,
+    appId: AppConfig.firebaseIosAppId,
+    messagingSenderId: AppConfig.firebaseMessagingSenderId,
+    projectId: AppConfig.firebaseProjectId,
+    databaseURL: AppConfig.firebaseDatabaseUrl,
+    storageBucket: AppConfig.firebaseStorageBucket,
+    iosBundleId: AppConfig.firebaseIosBundleId,
   );
 
-  static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyCIFoJ3Gk3z1itkJ7ErFd2iNAd_SKqkTfw',
-    appId: '1:363851210747:web:11b8066155cd67e3f3b55e',
-    messagingSenderId: '363851210747',
-    projectId: 'tic-tac-toe-6d2c2',
-    authDomain: 'tic-tac-toe-6d2c2.firebaseapp.com',
-    databaseURL: 'https://tic-tac-toe-6d2c2-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'tic-tac-toe-6d2c2.firebasestorage.app',
-    measurementId: 'G-MVZFFZ13K7',
+  static FirebaseOptions get windows => FirebaseOptions(
+    apiKey: AppConfig.firebaseWebApiKey,
+    appId: AppConfig.firebaseWindowsAppId,
+    messagingSenderId: AppConfig.firebaseMessagingSenderId,
+    projectId: AppConfig.firebaseProjectId,
+    authDomain: AppConfig.firebaseAuthDomain,
+    databaseURL: AppConfig.firebaseDatabaseUrl,
+    storageBucket: AppConfig.firebaseStorageBucket,
+    measurementId: AppConfig.firebaseWindowsMeasurementId,
   );
 }

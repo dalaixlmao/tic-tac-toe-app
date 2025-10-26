@@ -1,6 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import '../config/app_config.dart';
 
 /// Service for handling game operations
 ///
@@ -11,9 +12,9 @@ class GameService {
   factory GameService() => _instance;
   GameService._internal();
 
-  // Firebase Functions instance configured for asia-south2 region
+  // Firebase Functions instance configured for the region from environment variables
   final FirebaseFunctions _functions = FirebaseFunctions.instanceFor(
-    region: 'asia-south2',
+    region: AppConfig.firebaseFunctionsRegion,
   );
 
   // Firebase Realtime Database instance
@@ -322,4 +323,3 @@ class GameService {
     }
   }
 }
-

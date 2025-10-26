@@ -1,6 +1,7 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/leaderboard_model.dart';
+import '../config/app_config.dart';
 
 class LeaderboardService {
   // Singleton pattern
@@ -8,9 +9,9 @@ class LeaderboardService {
   factory LeaderboardService() => _instance;
   LeaderboardService._internal();
 
-  // Firebase Functions instance configured for asia-south2 region
+  // Firebase Functions instance configured for the region from environment variables
   final FirebaseFunctions _functions = FirebaseFunctions.instanceFor(
-    region: 'asia-south2',
+    region: AppConfig.firebaseFunctionsRegion,
   );
 
   /// Retrieves the leaderboard with users sorted by rating in descending order

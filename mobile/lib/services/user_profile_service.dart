@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
+import '../config/app_config.dart';
 
 class UserProfileService {
   // Singleton pattern
@@ -9,9 +10,9 @@ class UserProfileService {
   factory UserProfileService() => _instance;
   UserProfileService._internal();
 
-  // Firebase Functions instance configured for asia-south2 region
+  // Firebase Functions instance configured for the region from environment variables
   final FirebaseFunctions _functions = FirebaseFunctions.instanceFor(
-    region: 'asia-south2',
+    region: AppConfig.firebaseFunctionsRegion,
   );
 
   /// Creates a user profile in Firestore after successful Firebase Authentication
