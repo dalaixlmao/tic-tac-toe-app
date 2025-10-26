@@ -308,11 +308,6 @@ class LeaderboardStats {
 
   @override
   int get hashCode {
-    return Object.hash(
-      totalUsers,
-      averageRating,
-      highestRating,
-      lowestRating,
-    );
+    return Object.hash(totalUsers, averageRating, highestRating, lowestRating);
   }
 }

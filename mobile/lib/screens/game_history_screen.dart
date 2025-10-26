@@ -173,12 +173,21 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF0F9FF),
       appBar: AppBar(
-        title: const Text('Game History'),
+        backgroundColor: const Color(0xFFF0F9FF),
+        elevation: 0,
+        title: const Text(
+          'Game History',
+          style: TextStyle(
+            color: Color(0xFF03045E),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh, color: Color(0xFF03045E)),
             onPressed: _loadGameHistory,
             tooltip: 'Refresh',
           ),
@@ -191,13 +200,8 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
   Widget _buildBody() {
     if (_isLoading) {
       return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Loading game history...'),
-          ],
+        child: CircularProgressIndicator(
+          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF0077B6)),
         ),
       );
     }
@@ -209,18 +213,22 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 64, color: Colors.red),
+              Icon(Icons.error_outline, size: 64, color: Color(0xFFE63946)),
               const SizedBox(height: 16),
               Text(
                 _errorMessage!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16),
+                style: const TextStyle(fontSize: 16, color: Color(0xFF03045E)),
               ),
               const SizedBox(height: 24),
               ElevatedButton.icon(
                 onPressed: _loadGameHistory,
                 icon: const Icon(Icons.refresh),
                 label: const Text('Retry'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0077B6),
+                  foregroundColor: Colors.white,
+                ),
               ),
             ],
           ),
@@ -235,16 +243,37 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.history, size: 80, color: Colors.grey),
-              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0077B6), Color(0xFF48CAE4)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF48CAE4).withValues(alpha: 0.4),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.history, size: 64, color: Colors.white),
+              ),
+              const SizedBox(height: 24),
               const Text(
-                'No games played yet',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                'No games yet',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF03045E),
+                ),
               ),
               const SizedBox(height: 8),
               Text(
-                'Start playing to see your game history here!',
-                textAlign: TextAlign.center,
+                'Start playing to see your history',
                 style: TextStyle(fontSize: 14, color: Colors.grey[600]),
               ),
               const SizedBox(height: 24),
@@ -252,6 +281,17 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.videogame_asset),
                 label: const Text('Find a Game'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0077B6),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 16,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
             ],
           ),
@@ -261,16 +301,13 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
 
     return Column(
       children: [
-        // Stats Summary Card
         _buildStatsSummaryCard(),
         const SizedBox(height: 8),
-
-        // Games List
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             itemCount: _games.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
+            separatorBuilder: (context, index) => const SizedBox(height: 16),
             itemBuilder: (context, index) {
               return _buildGameCard(_games[index], index);
             },
@@ -284,97 +321,123 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
   Widget _buildStatsSummaryCard() {
     final wins = _games.where((g) => g.isWinner).length;
     final losses = _games.where((g) => g.isLoss).length;
-    final draws = _games.where((g) => g.isDraw).length;
     final winRate = _games.isNotEmpty
         ? (wins / _games.length * 100).toStringAsFixed(1)
         : '0.0';
 
     return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1E88E5), Color(0xFF1565C0)],
+          colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withValues(alpha: 0.3),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
+            color: const Color(0xFF3B82F6).withValues(alpha: 0.3),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+            spreadRadius: 0,
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Current Rating',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const Text(
+                  'Current Rating',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.5,
+                  ),
                 ),
-              ),
-              Text(
-                '$_currentRating',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
+                const Spacer(),
+                Text(
+                  '$_currentRating',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 42,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: -1.5,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildStatItem('Wins', wins, Colors.green[300]!),
-              _buildStatItem('Losses', losses, Colors.red[300]!),
-              _buildStatItem('Draws', draws, Colors.grey[300]!),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(20),
+              ],
             ),
-            child: Text(
-              'Win Rate: $winRate%',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
+            const SizedBox(height: 28),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildStatBadge(
+                  Icons.star_rounded,
+                  wins.toString(),
+                  'Wins',
+                  Colors.white,
+                ),
+                Container(
+                  width: 1,
+                  height: 48,
+                  color: Colors.white.withValues(alpha: 0.2),
+                ),
+                _buildStatBadge(
+                  Icons.close_rounded,
+                  losses.toString(),
+                  'Losses',
+                  Colors.white,
+                ),
+                Container(
+                  width: 1,
+                  height: 48,
+                  color: Colors.white.withValues(alpha: 0.2),
+                ),
+                _buildStatBadge(
+                  Icons.trending_up_rounded,
+                  '$winRate%',
+                  'Win Rate',
+                  Colors.white,
+                ),
+              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildStatItem(String label, int value, Color color) {
+  Widget _buildStatBadge(
+    IconData icon,
+    String value,
+    String label,
+    Color color,
+  ) {
     return Column(
       children: [
+        Icon(icon, color: color, size: 28),
+        const SizedBox(height: 12),
         Text(
-          '$value',
+          value,
           style: TextStyle(
             color: color,
             fontSize: 24,
             fontWeight: FontWeight.bold,
+            letterSpacing: -0.5,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           label,
-          style: const TextStyle(color: Colors.white70, fontSize: 12),
+          style: TextStyle(
+            color: color.withValues(alpha: 0.9),
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.5,
+          ),
         ),
       ],
     );
@@ -386,208 +449,213 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
 
     Color resultColor;
     IconData resultIcon;
-    Color cardColor;
 
     if (game.isWinner) {
-      resultColor = Colors.green;
+      resultColor = const Color(0xFF10B981); // Emerald green for victory
       resultIcon = Icons.emoji_events;
-      cardColor = Colors.green.withValues(alpha: 0.1);
     } else if (game.isDraw) {
-      resultColor = Colors.grey;
+      resultColor = const Color(0xFF6B7280); // Gray for draw
       resultIcon = Icons.handshake;
-      cardColor = Colors.grey.withValues(alpha: 0.1);
     } else {
-      resultColor = Colors.red;
-      resultIcon = Icons.close_rounded;
-      cardColor = Colors.red.withValues(alpha: 0.1);
+      resultColor = const Color(0xFFEF4444); // Red for defeat
+      resultIcon = Icons.close;
     }
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: resultColor.withValues(alpha: 0.3), width: 1),
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          gradient: LinearGradient(
-            colors: [cardColor, Colors.transparent],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Result Header
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: resultColor.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(resultIcon, color: resultColor, size: 24),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header section with status and game ID
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Status icon - properly aligned
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: resultColor,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          game.resultText,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: resultColor,
-                          ),
-                        ),
-                        Text(
-                          formattedDate,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '#${_games.length - index}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Rating Change
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+                  child: Icon(resultIcon, color: Colors.white, size: 20),
                 ),
-                decoration: BoxDecoration(
-                  color: resultColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: resultColor.withValues(alpha: 0.3),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      game.ratingChange > 0
-                          ? Icons.trending_up
-                          : game.ratingChange < 0
-                          ? Icons.trending_down
-                          : Icons.trending_flat,
-                      size: 16,
-                      color: resultColor,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Rating: ${_getRatingChangeText(game)}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: resultColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // Game Details
-              Builder(
-                builder: (context) {
-                  debugPrint(
-                    '🎨 UI RENDER: Game ${game.id} - PlayerX: "${game.playerXDisplayName}", PlayerO: "${game.playerODisplayName}"',
-                  );
-                  debugPrint(
-                    '🎨 UI RENDER: PlayerXUsername: "${game.playerXUsername}", PlayerOUsername: "${game.playerOUsername}"',
-                  );
-                  debugPrint(
-                    '🎨 UI RENDER: PlayerX ID: "${game.playerX}", PlayerO ID: "${game.playerO}"',
-                  );
-
-                  return Row(
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: _buildPlayerInfo(
-                          'Player X',
-                          game.playerXDisplayName,
-                        ),
+                      // Status text and rating change in a properly aligned row
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            game.isWinner
+                                ? 'Victory'
+                                : (game.isDraw ? 'Draw' : 'Defeat'),
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: resultColor,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: resultColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              _getRatingChangeText(game),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: resultColor,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          'vs',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      Expanded(
-                        child: _buildPlayerInfo(
-                          'Player O',
-                          game.playerODisplayName,
+                      const SizedBox(height: 8),
+                      Text(
+                        formattedDate,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey[600],
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-
-              // Game ID
-              Row(
-                children: [
-                  Icon(Icons.tag, size: 14, color: Colors.grey[600]),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      'Game ID: ${game.id}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
-                      overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                // Game ID badge - properly positioned
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[100],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '#${_games.length - index}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF6B7280),
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            // Player vs Player section - improved alignment
+            Row(
+              children: [
+                Expanded(
+                  child: _buildPlayerChip(
+                    game.playerXDisplayName,
+                    'X',
+                    const Color(0xFF3B82F6), // Blue for X
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.grey[100],
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'VS',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF6B7280),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: _buildPlayerChip(
+                    game.playerODisplayName,
+                    'O',
+                    const Color(0xFF10B981), // Green for O
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildPlayerInfo(String label, String playerDisplayName) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey[600],
-            fontWeight: FontWeight.w500,
+  Widget _buildPlayerChip(String name, String symbol, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.2), width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Center(
+              child: Text(
+                symbol,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          playerDisplayName,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              name,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
