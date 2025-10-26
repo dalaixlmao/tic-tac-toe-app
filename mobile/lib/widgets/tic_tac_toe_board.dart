@@ -22,11 +22,17 @@ class TicTacToeBoard extends StatelessWidget {
     return AspectRatio(
       aspectRatio: 1.0,
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF2D2D30),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF3D3D40), width: 2),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 15,
+              offset: const Offset(0, 5),
+            ),
+          ],
         ),
         child: GridView.builder(
           physics: const NeverScrollableScrollPhysics(),
@@ -54,20 +60,36 @@ class TicTacToeBoard extends StatelessWidget {
           : null,
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF202124),
+          color: isEmpty ? const Color(0xFFF5F5F5) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isEmpty
-                ? const Color(0xFF3D3D40)
+                ? const Color(0xFFE0E0E0)
                 : (cellValue == 'X'
-                      ? const Color(0xFF26DFD0)
-                      : const Color(0xFFEF5350)),
-            width: 2,
+                      ? const Color(0xFF1976D2)
+                      : const Color(0xFFE91E63)),
+            width: isEmpty ? 1 : 2,
           ),
+          boxShadow: isEmpty
+              ? null
+              : [
+                  BoxShadow(
+                    color:
+                        (cellValue == 'X'
+                                ? const Color(0xFF1976D2)
+                                : const Color(0xFFE91E63))
+                            .withValues(alpha: 0.2),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
         ),
         child: Center(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (child, animation) {
+              return ScaleTransition(scale: animation, child: child);
+            },
             child: cellValue.isEmpty
                 ? const SizedBox.shrink()
                 : Text(
@@ -77,8 +99,8 @@ class TicTacToeBoard extends StatelessWidget {
                       fontSize: _calculateFontSize(context),
                       fontWeight: FontWeight.bold,
                       color: cellValue == 'X'
-                          ? const Color(0xFF26DFD0)
-                          : const Color(0xFFEF5350),
+                          ? const Color(0xFF1976D2)
+                          : const Color(0xFFE91E63),
                     ),
                   ),
           ),
@@ -93,4 +115,3 @@ class TicTacToeBoard extends StatelessWidget {
     return cellSize * 0.5;
   }
 }
-

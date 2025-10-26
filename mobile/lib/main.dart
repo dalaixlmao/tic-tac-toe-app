@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'widgets/auth_wrapper.dart';
 import 'screens/welcome_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -28,16 +29,16 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        // Cyan color scheme
+        // Clean blue color scheme
         colorScheme: const ColorScheme.light(
-          primary: Color(0xFF0077B6), // Primary
-          secondary: Color(0xFF00B4D8), // Secondary
-          tertiary: Color(0xFF48CAE4), // Tertiary
-          surface: Color(0xFFCAF0F8), // Surface
-          error: Color(0xFFE63946), // Error
+          primary: Color(0xFF1976D2), // Primary blue
+          secondary: Color(0xFFE91E63), // Secondary pink
+          tertiary: Color(0xFF4CAF50), // Tertiary green
+          surface: Color(0xFFE3F2FD), // Light blue surface
+          error: Color(0xFFE91E63), // Error red
           onPrimary: Colors.white,
           onSecondary: Colors.white,
-          onSurface: Color(0xFF03045E), // Dark cyan text
+          onSurface: Color(0xFF1976D2), // Blue text
         ),
         // Typography
         textTheme: const TextTheme(
@@ -45,31 +46,31 @@ class MyApp extends StatelessWidget {
             fontSize: 32,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.5,
-            color: Color(0xFF03045E),
+            color: Color(0xFF1976D2),
           ),
           headlineMedium: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.25,
-            color: Color(0xFF023E8A),
+            color: Color(0xFF1976D2),
           ),
           titleLarge: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w600,
             letterSpacing: 0,
-            color: Color(0xFF0077B6),
+            color: Color(0xFF1976D2),
           ),
           bodyLarge: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.normal,
             letterSpacing: 0.15,
-            color: Color(0xFF023E8A),
+            color: Color(0xFF1976D2),
           ),
           bodyMedium: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.normal,
             letterSpacing: 0.25,
-            color: Color(0xFF023E8A),
+            color: Color(0xFF666666),
           ),
         ),
         // Components
@@ -93,7 +94,7 @@ class MyApp extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
-            side: const BorderSide(width: 2, color: Color(0xFF0077B6)),
+            side: const BorderSide(width: 2, color: Color(0xFF1976D2)),
             textStyle: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
@@ -103,22 +104,22 @@ class MyApp extends StatelessWidget {
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFFCAF0F8),
+          fillColor: const Color(0xFFE3F2FD),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF90E0EF)),
+            borderSide: const BorderSide(color: Color(0xFFBBDEFB)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF90E0EF)),
+            borderSide: const BorderSide(color: Color(0xFFBBDEFB)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF0077B6), width: 2),
+            borderSide: const BorderSide(color: Color(0xFF1976D2), width: 2),
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFFE63946), width: 2),
+            borderSide: const BorderSide(color: Color(0xFFE91E63), width: 2),
           ),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 20,
@@ -137,7 +138,7 @@ class MyApp extends StatelessWidget {
           elevation: 0,
           scrolledUnderElevation: 0,
           backgroundColor: Colors.transparent,
-          foregroundColor: Color(0xFF03045E),
+          foregroundColor: Color(0xFF1976D2),
         ),
         // Animations
         pageTransitionsTheme: const PageTransitionsTheme(
@@ -147,10 +148,10 @@ class MyApp extends StatelessWidget {
           },
         ),
       ),
-      initialRoute: '/welcome',
+      initialRoute: '/',
       routes: {
+        '/': (context) => const AuthWrapper(),
         '/welcome': (context) => const WelcomeScreen(),
-        '/': (context) => const HomeScreen(),
         '/home': (context) => const HomeScreen(),
         '/profile': (context) => const WelcomeScreen(),
         '/login': (context) => const LoginScreen(),
