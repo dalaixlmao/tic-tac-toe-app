@@ -251,4 +251,86 @@ class UserProfileService {
       return {'success': false, 'message': 'An unexpected error occurred: $e'};
     }
   }
+
+  /// Retrieves a user's profile information by userId
+  ///
+  /// [userId] - The Firebase Auth UID of the user to fetch
+  ///
+  /// Returns a Map with success status and user data if successful
+  /// Note: This uses Firestore directly to fetch public user data
+  Future<Map<String, dynamic>> getUserProfileById(String userId) async {
+    try {
+      // For now, we'll use a Cloud Function to fetch user profile by ID
+      // If the backend doesn't have this endpoint, we'll need to add it
+      final callable = _functions.httpsCallable('getUserProfileById');
+
+      final result = await callable.call({'userId': userId});
+
+      final data = Map<String, dynamic>.from(result.data as Map);
+
+      if (data['success'] == true) {
+        final userData = Map<String, dynamic>.from(data['user'] as Map);
+        final user = UserModel.fromJson(userData);
+
+        return {'success': true, 'user': user};
+      }
+
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Failed to load user profile',
+      };
+    } on FirebaseFunctionsException catch (e) {
+      String message;
+
+      switch (e.code) {
+        case 'not-found':
+          message = 'User profile not found';
+          break;
+        case 'invalid-argument':
+          message = 'Invalid user ID';
+          break;
+        case 'internal':
+          message = 'Server error. Please try again later';
+          break;
+        default:
+          message = 'Failed to load user profile: ${e.message}';
+      }
+
+      return {'success': false, 'message': message, 'errorCode': e.code};
+    } catch (e) {
+      return {'success': false, 'message': 'An unexpected error occurred: $e'};
+    }
+  }
+
+  /// Cache for storing fetched usernames to avoid repeated API calls
+  final Map<String, String> _usernameCache = {};
+
+  /// Fetches username for a given userId with caching
+  ///
+  /// [userId] - The Firebase Auth UID of the user
+  ///
+  /// Returns the username if found, otherwise returns a truncated userId
+  Future<String> getUsernameById(String userId) async {
+    // Check cache first
+    if (_usernameCache.containsKey(userId)) {
+      return _usernameCache[userId]!;
+    }
+
+    // Fetch from API
+    final result = await getUserProfileById(userId);
+
+    if (result['success'] == true && result['user'] != null) {
+      final user = result['user'] as UserModel;
+      _usernameCache[userId] = user.username;
+      return user.username;
+    }
+
+    // Return truncated userId as fallback
+    return userId.length > 8 ? '${userId.substring(0, 8)}...' : userId;
+  }
+
+  /// Clears the username cache
+  void clearUsernameCache() {
+    _usernameCache.clear();
+  }
 }

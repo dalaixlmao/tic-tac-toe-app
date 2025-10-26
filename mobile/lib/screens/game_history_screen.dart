@@ -49,10 +49,16 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
         final gamesData = result['games'] as List<Map<String, dynamic>>?;
 
         if (gamesData != null) {
+          // Parse games from API response
+          List<GameHistory> games = gamesData
+              .map((game) => GameHistory.fromMap(game))
+              .toList();
+
+          // Fetch usernames for all players
+          games = await _fetchUsernamesForGames(games);
+
           setState(() {
-            _games = gamesData
-                .map((game) => GameHistory.fromMap(game))
-                .toList();
+            _games = games;
             _isLoading = false;
           });
         } else {
@@ -75,16 +81,49 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
     }
   }
 
-  /// Calculates estimated rating change based on game result
-  /// Note: This is an approximation since the actual rating change
-  /// depends on opponent's rating and the ELO algorithm used
-  String _getEstimatedRatingChange(GameHistory game) {
-    if (game.isDraw) {
-      return '±0';
-    } else if (game.isWinner) {
-      return '+15 to +30';
+  /// Fetches usernames for all players in the game history
+  Future<List<GameHistory>> _fetchUsernamesForGames(
+    List<GameHistory> games,
+  ) async {
+    // Collect all unique user IDs
+    final Set<String> userIds = {};
+    for (final game in games) {
+      userIds.add(game.playerX);
+      userIds.add(game.playerO);
+    }
+
+    // Fetch usernames for all unique user IDs
+    final Map<String, String> usernameMap = {};
+    for (final userId in userIds) {
+      try {
+        final username = await _userProfileService.getUsernameById(userId);
+        usernameMap[userId] = username;
+      } catch (e) {
+        // If fetch fails, use truncated userId as fallback
+        usernameMap[userId] = userId.length > 8
+            ? '${userId.substring(0, 8)}...'
+            : userId;
+      }
+    }
+
+    // Update games with fetched usernames
+    return games.map((game) {
+      return game.copyWithUsernames(
+        playerXUsername: usernameMap[game.playerX],
+        playerOUsername: usernameMap[game.playerO],
+      );
+    }).toList();
+  }
+
+  /// Gets the actual rating change from the game
+  String _getRatingChangeText(GameHistory game) {
+    final change = game.ratingChange;
+    if (change > 0) {
+      return '+$change';
+    } else if (change < 0) {
+      return '$change';
     } else {
-      return '-15 to -30';
+      return '±0';
     }
   }
 
@@ -386,7 +425,7 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Rating Change (Estimated)
+              // Rating Change
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -404,17 +443,17 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      game.isWinner
+                      game.ratingChange > 0
                           ? Icons.trending_up
-                          : game.isDraw
-                          ? Icons.trending_flat
-                          : Icons.trending_down,
+                          : game.ratingChange < 0
+                          ? Icons.trending_down
+                          : Icons.trending_flat,
                       size: 16,
                       color: resultColor,
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Rating: ${_getEstimatedRatingChange(game)}',
+                      'Rating: ${_getRatingChangeText(game)}',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -429,7 +468,12 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
               // Game Details
               Row(
                 children: [
-                  Expanded(child: _buildPlayerInfo('Player X', game.playerX)),
+                  Expanded(
+                    child: _buildPlayerInfo(
+                      'Player X',
+                      game.playerXDisplayName,
+                    ),
+                  ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8),
                     child: Text(
@@ -437,7 +481,12 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  Expanded(child: _buildPlayerInfo('Player O', game.playerO)),
+                  Expanded(
+                    child: _buildPlayerInfo(
+                      'Player O',
+                      game.playerODisplayName,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -463,7 +512,7 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
     );
   }
 
-  Widget _buildPlayerInfo(String label, String playerId) {
+  Widget _buildPlayerInfo(String label, String playerDisplayName) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -477,7 +526,7 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          playerId.length > 8 ? '${playerId.substring(0, 8)}...' : playerId,
+          playerDisplayName,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           overflow: TextOverflow.ellipsis,
         ),

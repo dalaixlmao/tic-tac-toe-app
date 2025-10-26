@@ -859,9 +859,17 @@ Future<void> getQueueStatistics() async {
 
 ## Game Functions
 
+**Important**: When a game is finalized (player wins, draw, or forfeit), all updates happen atomically within a Firestore transaction:
+- Player statistics (wins, losses, draws, rating) are updated
+- Rating changes are calculated and stored in the game document (`playerXRatingChange`, `playerORatingChange`)
+- Game is saved to Firestore history
+- Both players' `currentGameId` is cleared
+
+This ensures data consistency and prevents race conditions.
+
 ### makeMove
 
-**Purpose**: Makes a move in an active game.
+**Purpose**: Makes a move in an active game. When the game finishes, rating changes are automatically calculated and saved.
 
 **Region**: asia-south2
 
@@ -1180,6 +1188,9 @@ Future<bool> forfeitGame(String gameId) async {
     boardState: string[];
     status: "FINISHED";
     winner?: string;
+    playerXRatingChange: number;  // Rating change for player X (+25 win, +5 draw, -15 loss)
+    playerORatingChange: number;  // Rating change for player O (+25 win, +5 draw, -15 loss)
+    ratingChange: number;         // Rating change for the requesting user
     createdAt: Date;
     updatedAt: Date;
     isWinner: boolean;

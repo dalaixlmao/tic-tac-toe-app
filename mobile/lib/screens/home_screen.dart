@@ -307,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 8),
 
                 Text(
-                  'Ready to play chess?',
+                  'Ready to play tic tac toe?',
                   style: Theme.of(
                     context,
                   ).textTheme.bodyLarge?.copyWith(color: Colors.grey[600]),
