@@ -45,3 +45,12 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Google Play Services (required for Firebase)
+    implementation(platform("com.google.firebase:firebase-bom:32.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-database")
+    implementation("com.google.firebase:firebase-functions")
+    implementation("com.google.android.gms:play-services-base:18.3.0")
+}

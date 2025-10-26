@@ -27,15 +27,19 @@ class UserModel {
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
       id: json['id'] as String,
-      email: json['email'] as String,
+      email: json['email'] as String? ?? '', // Handle missing email
       username: json['username'] as String,
       rating: (json['rating'] as num).toInt(),
       wins: (json['wins'] as num).toInt(),
       losses: (json['losses'] as num).toInt(),
       draws: (json['draws'] as num).toInt(),
       currentGameId: json['currentGameId'] as String?,
-      createdAt: _parseDateTime(json['createdAt']),
-      updatedAt: _parseDateTime(json['updatedAt']),
+      createdAt: json['createdAt'] != null
+          ? _parseDateTime(json['createdAt'])
+          : DateTime.now(),
+      updatedAt: json['updatedAt'] != null
+          ? _parseDateTime(json['updatedAt'])
+          : DateTime.now(),
     );
   }
 

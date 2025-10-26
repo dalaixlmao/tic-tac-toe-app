@@ -1,5 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 
 class UserProfileService {
@@ -259,27 +260,36 @@ class UserProfileService {
   /// Returns a Map with success status and user data if successful
   /// Note: This uses Firestore directly to fetch public user data
   Future<Map<String, dynamic>> getUserProfileById(String userId) async {
+    debugPrint('🌐 getUserProfileById called with userId: $userId');
+
     try {
       // For now, we'll use a Cloud Function to fetch user profile by ID
       // If the backend doesn't have this endpoint, we'll need to add it
       final callable = _functions.httpsCallable('getUserProfileById');
 
+      debugPrint('📞 Calling Cloud Function getUserProfileById...');
       final result = await callable.call({'userId': userId});
+      debugPrint('📥 Cloud Function response received');
 
       final data = Map<String, dynamic>.from(result.data as Map);
+      debugPrint('📦 Response data: $data');
 
       if (data['success'] == true) {
         final userData = Map<String, dynamic>.from(data['user'] as Map);
+        debugPrint('👤 User data: $userData');
         final user = UserModel.fromJson(userData);
+        debugPrint('✅ Successfully parsed user: ${user.username}');
 
         return {'success': true, 'user': user};
       }
 
+      debugPrint('⚠️ Response success=false');
       return {
         'success': false,
         'message': data['message'] ?? 'Failed to load user profile',
       };
     } on FirebaseFunctionsException catch (e) {
+      debugPrint('❌ FirebaseFunctionsException: ${e.code} - ${e.message}');
       String message;
 
       switch (e.code) {
@@ -298,6 +308,7 @@ class UserProfileService {
 
       return {'success': false, 'message': message, 'errorCode': e.code};
     } catch (e) {
+      debugPrint('❌ Unexpected error in getUserProfileById: $e');
       return {'success': false, 'message': 'An unexpected error occurred: $e'};
     }
   }
@@ -311,22 +322,44 @@ class UserProfileService {
   ///
   /// Returns the username if found, otherwise returns a truncated userId
   Future<String> getUsernameById(String userId) async {
+    debugPrint('🔍 getUsernameById called for userId: $userId');
+
     // Check cache first
     if (_usernameCache.containsKey(userId)) {
+      debugPrint('✅ Found in cache: ${_usernameCache[userId]}');
       return _usernameCache[userId]!;
     }
 
-    // Fetch from API
-    final result = await getUserProfileById(userId);
+    debugPrint('📡 Fetching from API...');
 
-    if (result['success'] == true && result['user'] != null) {
-      final user = result['user'] as UserModel;
-      _usernameCache[userId] = user.username;
-      return user.username;
+    try {
+      // Fetch from API
+      final result = await getUserProfileById(userId);
+
+      debugPrint('📥 API Response: $result');
+
+      if (result['success'] == true && result['user'] != null) {
+        final user = result['user'] as UserModel;
+        debugPrint('✅ Successfully got username: ${user.username}');
+        _usernameCache[userId] = user.username;
+        return user.username;
+      }
+
+      debugPrint('⚠️ API returned success=false or null user');
+      // Return truncated userId as fallback
+      final fallback = userId.length > 8
+          ? '${userId.substring(0, 8)}...'
+          : userId;
+      debugPrint('📝 Using fallback: $fallback');
+      return fallback;
+    } catch (e) {
+      debugPrint('❌ Exception in getUsernameById: $e');
+      // Return truncated userId as fallback
+      final fallback = userId.length > 8
+          ? '${userId.substring(0, 8)}...'
+          : userId;
+      return fallback;
     }
-
-    // Return truncated userId as fallback
-    return userId.length > 8 ? '${userId.substring(0, 8)}...' : userId;
   }
 
   /// Clears the username cache

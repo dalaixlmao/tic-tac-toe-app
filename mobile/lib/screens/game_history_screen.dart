@@ -25,6 +25,21 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
   void initState() {
     super.initState();
     _loadGameHistory();
+    _testUsernameAPI();
+  }
+
+  /// Test the username API with a known user ID
+  Future<void> _testUsernameAPI() async {
+    debugPrint('🧪 TESTING: Starting username API test...');
+    try {
+      // Test with one of the user IDs we see in the logs
+      final testUserId = 'KvU61JggWrem4g1zHDv49nO3XOJ2';
+      debugPrint('🧪 TESTING: Calling getUsernameById for $testUserId');
+      final username = await _userProfileService.getUsernameById(testUserId);
+      debugPrint('🧪 TESTING: Result for $testUserId: "$username"');
+    } catch (e) {
+      debugPrint('🧪 TESTING: Error testing username API: $e');
+    }
   }
 
   /// Loads the user's game history and current rating
@@ -55,12 +70,29 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
               .toList();
 
           // Fetch usernames for all players
+          debugPrint('🔄 BEFORE username fetch: ${games.length} games loaded');
+          debugPrint(
+            '🔄 Sample game before username fetch: PlayerX=${games.first.playerX}, PlayerO=${games.first.playerO}',
+          );
+          debugPrint(
+            '🔄 Sample game usernames before: PlayerXUsername=${games.first.playerXUsername}, PlayerOUsername=${games.first.playerOUsername}',
+          );
+
           games = await _fetchUsernamesForGames(games);
+
+          debugPrint(
+            '🔄 AFTER username fetch: ${games.length} games processed',
+          );
+          debugPrint(
+            '🔄 Sample game after username fetch: PlayerXUsername=${games.first.playerXUsername}, PlayerOUsername=${games.first.playerOUsername}',
+          );
 
           setState(() {
             _games = games;
             _isLoading = false;
           });
+
+          debugPrint('🔄 STATE UPDATED: ${_games.length} games in state');
         } else {
           setState(() {
             _games = [];
@@ -92,13 +124,18 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
       userIds.add(game.playerO);
     }
 
+    debugPrint('🔍 DEBUG: Found ${userIds.length} unique user IDs to fetch');
+
     // Fetch usernames for all unique user IDs
     final Map<String, String> usernameMap = {};
     for (final userId in userIds) {
       try {
+        debugPrint('🔍 DEBUG: Fetching username for userId: $userId');
         final username = await _userProfileService.getUsernameById(userId);
+        debugPrint('✅ DEBUG: Got username "$username" for userId: $userId');
         usernameMap[userId] = username;
       } catch (e) {
+        debugPrint('❌ DEBUG: Failed to fetch username for $userId: $e');
         // If fetch fails, use truncated userId as fallback
         usernameMap[userId] = userId.length > 8
             ? '${userId.substring(0, 8)}...'
@@ -106,12 +143,18 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
       }
     }
 
+    debugPrint('🔍 DEBUG: Username map: $usernameMap');
+
     // Update games with fetched usernames
     return games.map((game) {
-      return game.copyWithUsernames(
+      final updatedGame = game.copyWithUsernames(
         playerXUsername: usernameMap[game.playerX],
         playerOUsername: usernameMap[game.playerO],
       );
+      debugPrint(
+        '🔍 DEBUG: Game ${game.id} - PlayerX: ${updatedGame.playerXDisplayName}, PlayerO: ${updatedGame.playerODisplayName}',
+      );
+      return updatedGame;
     }).toList();
   }
 
@@ -466,28 +509,42 @@ class _GameHistoryScreenState extends State<GameHistoryScreen> {
               const SizedBox(height: 12),
 
               // Game Details
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildPlayerInfo(
-                      'Player X',
-                      game.playerXDisplayName,
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      'vs',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildPlayerInfo(
-                      'Player O',
-                      game.playerODisplayName,
-                    ),
-                  ),
-                ],
+              Builder(
+                builder: (context) {
+                  debugPrint(
+                    '🎨 UI RENDER: Game ${game.id} - PlayerX: "${game.playerXDisplayName}", PlayerO: "${game.playerODisplayName}"',
+                  );
+                  debugPrint(
+                    '🎨 UI RENDER: PlayerXUsername: "${game.playerXUsername}", PlayerOUsername: "${game.playerOUsername}"',
+                  );
+                  debugPrint(
+                    '🎨 UI RENDER: PlayerX ID: "${game.playerX}", PlayerO ID: "${game.playerO}"',
+                  );
+
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: _buildPlayerInfo(
+                          'Player X',
+                          game.playerXDisplayName,
+                        ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: Text(
+                          'vs',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Expanded(
+                        child: _buildPlayerInfo(
+                          'Player O',
+                          game.playerODisplayName,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 12),
 

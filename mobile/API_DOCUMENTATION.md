@@ -304,6 +304,94 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 ---
 
+## getUserProfileById
+
+**Purpose**: Retrieves public profile information for any user by their userId. Useful for displaying opponent information in game history.
+
+**Region**: asia-south2
+
+**Authentication**: Required
+
+**Input Parameters**:
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| userId | string | Yes | Firebase Auth UID of the user to fetch |
+
+**Output Response**:
+```typescript
+{
+  success: boolean;
+  user: {
+    id: string;
+    username: string;
+    rating: number;
+    wins: number;
+    losses: number;
+    draws: number;
+  };
+}
+```
+
+**Flutter Usage Example**:
+```dart
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+Future<Map<String, dynamic>?> fetchUserProfileById(String userId) async {
+  try {
+    // Ensure user is authenticated
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      print('User not authenticated');
+      return null;
+    }
+    
+    final functions = FirebaseFunctions.instanceFor(region: 'asia-south2');
+    final callable = functions.httpsCallable('getUserProfileById');
+    
+    final result = await callable.call({'userId': userId});
+    
+    if (result.data['success']) {
+      final user = result.data['user'];
+      
+      print('User loaded: ${user['username']}');
+      print('Rating: ${user['rating']}');
+      print('Record: ${user['wins']}W - ${user['losses']}L - ${user['draws']}D');
+      
+      return user as Map<String, dynamic>;
+    }
+    
+    return null;
+  } on FirebaseFunctionsException catch (e) {
+    print('Error: ${e.code} - ${e.message}');
+    
+    // Handle specific error codes
+    if (e.code == 'unauthenticated') {
+      print('Please log in to view profiles');
+    } else if (e.code == 'not-found') {
+      print('User profile not found');
+    } else if (e.code == 'invalid-argument') {
+      print('Invalid user ID provided');
+    } else if (e.code == 'internal') {
+      print('Failed to load profile: ${e.message}');
+    }
+    
+    return null;
+  } catch (e) {
+    print('Unknown error: $e');
+    return null;
+  }
+}
+```
+
+**Error Codes**:
+- `unauthenticated`: User must be authenticated to access profiles
+- `not-found`: User profile not found
+- `invalid-argument`: Invalid or missing userId
+- `internal`: Internal server error
+
+---
+
 ## updateUserProfile
 
 **Purpose**: Updates the authenticated user's profile information in Firestore.
