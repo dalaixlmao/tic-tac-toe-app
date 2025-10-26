@@ -189,3 +189,4 @@ This makes the app resilient to various edge cases.
 
 The turn validation is now working correctly by using the **actual symbol from the game state** instead of relying on matchmaking metadata. The game should now be fully playable with proper turn-based gameplay!
 
+

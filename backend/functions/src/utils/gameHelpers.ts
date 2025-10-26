@@ -86,3 +86,4 @@ export function serializeForRealtimeDB(obj: any): any {
   }
   return serialized;
 }
+
