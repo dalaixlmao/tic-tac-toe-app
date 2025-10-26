@@ -52,4 +52,4 @@ app.*.map.json
 
 .cursor
 .playwright-mcp
-mobile/android/app/google-services.json
+android/app/google-services.json
