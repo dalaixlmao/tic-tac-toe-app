@@ -95,8 +95,117 @@ export class GameRepository {
       currentTurn: gameData.currentTurn,
       status: "FINISHED",
       winner: gameData.winner || null,
+      playerXRatingChange: gameData.playerXRatingChange || 0,
+      playerORatingChange: gameData.playerORatingChange || 0,
       createdAt: new Date(gameData.createdAt),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+  }
+
+  /**
+   * Finalize game with transaction - atomically update player stats and save game history
+   * Ensures data consistency by executing all updates in a single Firestore transaction
+   * @param params - Transaction parameters including game data and player updates
+   */
+  async finalizeGameTransaction(params: {
+    gameId: string;
+    gameData: any;
+    playerX: string;
+    playerO: string;
+    playerXUpdates: {
+      wins: number;
+      losses: number;
+      draws: number;
+      ratingChange: number;
+    };
+    playerOUpdates: {
+      wins: number;
+      losses: number;
+      draws: number;
+      ratingChange: number;
+    };
+  }): Promise<void> {
+    const {
+      gameId,
+      gameData,
+      playerX,
+      playerO,
+      playerXUpdates,
+      playerOUpdates,
+    } = params;
+
+    // Run Firestore transaction for atomic updates
+    await db.runTransaction(async (transaction) => {
+      // References
+      const gameRef = db.collection("games").doc(gameId);
+      const playerXRef = db.collection("users").doc(playerX);
+      const playerORef = db.collection("users").doc(playerO);
+
+      // Read current player data
+      const playerXDoc = await transaction.get(playerXRef);
+      const playerODoc = await transaction.get(playerORef);
+
+      if (!playerXDoc.exists || !playerODoc.exists) {
+        throw new Error("One or both players not found");
+      }
+
+      const playerXData = playerXDoc.data();
+      const playerOData = playerODoc.data();
+
+      // Prepare game document for history
+      const gameDoc = {
+        id: gameData.id,
+        playerX: gameData.playerX,
+        playerO: gameData.playerO,
+        boardState: gameData.boardState,
+        currentTurn: gameData.currentTurn,
+        status: "FINISHED",
+        winner: gameData.winner || null,
+        playerXRatingChange: gameData.playerXRatingChange || 0,
+        playerORatingChange: gameData.playerORatingChange || 0,
+        createdAt: new Date(gameData.createdAt),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      };
+
+      // Calculate new player stats
+      const newPlayerXStats = {
+        wins: (playerXData?.wins || 0) + playerXUpdates.wins,
+        losses: (playerXData?.losses || 0) + playerXUpdates.losses,
+        draws: (playerXData?.draws || 0) + playerXUpdates.draws,
+        rating: (playerXData?.rating || 1000) + playerXUpdates.ratingChange,
+        currentGameId: admin.firestore.FieldValue.delete(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      };
+
+      const newPlayerOStats = {
+        wins: (playerOData?.wins || 0) + playerOUpdates.wins,
+        losses: (playerOData?.losses || 0) + playerOUpdates.losses,
+        draws: (playerOData?.draws || 0) + playerOUpdates.draws,
+        rating: (playerOData?.rating || 1000) + playerOUpdates.ratingChange,
+        currentGameId: admin.firestore.FieldValue.delete(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      };
+
+      // Execute all writes in transaction
+      transaction.set(gameRef, gameDoc);
+      transaction.update(playerXRef, newPlayerXStats);
+      transaction.update(playerORef, newPlayerOStats);
+
+      console.log(`🔄 Transaction completed for game ${gameId}`);
+      console.log(
+        `  PlayerX: ${playerX} - Rating: ${playerXData?.rating || 1000} → ${
+          newPlayerXStats.rating
+        } (${playerXUpdates.ratingChange > 0 ? "+" : ""}${
+          playerXUpdates.ratingChange
+        })`
+      );
+      console.log(
+        `  PlayerO: ${playerO} - Rating: ${playerOData?.rating || 1000} → ${
+          newPlayerOStats.rating
+        } (${playerOUpdates.ratingChange > 0 ? "+" : ""}${
+          playerOUpdates.ratingChange
+        })`
+      );
     });
   }
 
@@ -112,7 +221,17 @@ export class GameRepository {
       return null;
     }
 
-    return { id: doc.id, ...doc.data() } as Game;
+    const data = doc.data()!;
+    return {
+      id: doc.id,
+      ...data,
+      createdAt: data.createdAt?.toDate
+        ? data.createdAt.toDate()
+        : data.createdAt,
+      updatedAt: data.updatedAt?.toDate
+        ? data.updatedAt.toDate()
+        : data.updatedAt,
+    } as Game;
   }
 
   /**
@@ -131,10 +250,19 @@ export class GameRepository {
       .limit(limit)
       .get();
 
-    const games: Game[] = snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as Game[];
+    const games: Game[] = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        ...data,
+        createdAt: data.createdAt?.toDate
+          ? data.createdAt.toDate()
+          : data.createdAt,
+        updatedAt: data.updatedAt?.toDate
+          ? data.updatedAt.toDate()
+          : data.updatedAt,
+      };
+    }) as Game[];
 
     // Also get games where user was playerO
     const snapshot2 = await this.firestoreCollection
@@ -143,14 +271,31 @@ export class GameRepository {
       .limit(limit)
       .get();
 
-    const games2: Game[] = snapshot2.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as Game[];
+    const games2: Game[] = snapshot2.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        ...data,
+        createdAt: data.createdAt?.toDate
+          ? data.createdAt.toDate()
+          : data.createdAt,
+        updatedAt: data.updatedAt?.toDate
+          ? data.updatedAt.toDate()
+          : data.updatedAt,
+      };
+    }) as Game[];
 
     // Combine and sort by createdAt
     const allGames = [...games, ...games2].sort((a, b) => {
-      return b.createdAt.getTime() - a.createdAt.getTime();
+      const timeA =
+        a.createdAt instanceof Date
+          ? a.createdAt.getTime()
+          : new Date(a.createdAt).getTime();
+      const timeB =
+        b.createdAt instanceof Date
+          ? b.createdAt.getTime()
+          : new Date(b.createdAt).getTime();
+      return timeB - timeA;
     });
 
     return allGames.slice(0, limit);

@@ -169,6 +169,57 @@ export const updateUserProfile = onCall(
 );
 
 /**
+ * Cloud Function to get user profile by userId
+ * Requires authentication
+ * Returns public user information (id, username, rating, wins, losses, draws)
+ */
+export const getUserProfileById = onCall(
+  { region: "asia-south2" },
+  async (request: CallableRequest) => {
+    // Check authentication
+    if (!request.auth) {
+      throw new HttpsError("unauthenticated", "User must be authenticated");
+    }
+
+    try {
+      const { userId } = request.data;
+
+      if (!userId || typeof userId !== "string") {
+        throw new HttpsError("invalid-argument", "Valid userId is required");
+      }
+
+      // Call service to get user profile
+      const authService = new AuthService();
+      const user = await authService.getUserProfile(userId);
+
+      // Return only public information
+      return {
+        success: true,
+        user: {
+          id: user.id,
+          username: user.username,
+          rating: user.rating,
+          wins: user.wins,
+          losses: user.losses,
+          draws: user.draws,
+        },
+      };
+    } catch (error: any) {
+      console.error("Error getting user profile by ID:", error);
+
+      if (error.message.includes("not found")) {
+        throw new HttpsError("not-found", "User profile not found");
+      }
+
+      throw new HttpsError(
+        "internal",
+        `Failed to get user profile: ${error.message}`
+      );
+    }
+  }
+);
+
+/**
  * Cloud Function to delete user profile from Firestore
  * Requires authentication
  * Note: Firebase Authentication deletion should be handled on client side

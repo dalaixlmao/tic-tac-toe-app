@@ -9,6 +9,8 @@ const gameSchema = z.object({
   currentTurn: z.enum(["X", "O"]),
   status: z.enum(["IN_PROGRESS", "FINISHED"]),
   winner: z.string().optional(),
+  playerXRatingChange: z.number().optional(),
+  playerORatingChange: z.number().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });

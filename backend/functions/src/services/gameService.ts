@@ -5,7 +5,6 @@ import {
   isDraw,
   calculateRatingChange,
 } from "../utils/gameHelpers";
-import * as admin from "firebase-admin";
 
 /**
  * Service class for Game business logic
@@ -207,6 +206,7 @@ export class GameService {
 
   /**
    * Finalize game - update player stats and save to history
+   * Uses Firestore transaction to ensure atomic updates
    * @param game - Game data
    */
   private async finalizeGame(game: any): Promise<void> {
@@ -219,30 +219,37 @@ export class GameService {
     const isOWinner = winner === playerO;
     const isDrawResult = !winner;
 
-    // Update player X stats
-    await this.userRepository.updateUser(playerX, {
-      wins: isXWinner ? admin.firestore.FieldValue.increment(1) : undefined,
-      losses: isOWinner ? admin.firestore.FieldValue.increment(1) : undefined,
-      draws: isDrawResult ? admin.firestore.FieldValue.increment(1) : undefined,
-      rating: admin.firestore.FieldValue.increment(
-        calculateRatingChange(isXWinner, isDrawResult)
-      ),
-      currentGameId: undefined,
-    } as any);
+    // Calculate rating changes for both players
+    const playerXRatingChange = calculateRatingChange(isXWinner, isDrawResult);
+    const playerORatingChange = calculateRatingChange(isOWinner, isDrawResult);
 
-    // Update player O stats
-    await this.userRepository.updateUser(playerO, {
-      wins: isOWinner ? admin.firestore.FieldValue.increment(1) : undefined,
-      losses: isXWinner ? admin.firestore.FieldValue.increment(1) : undefined,
-      draws: isDrawResult ? admin.firestore.FieldValue.increment(1) : undefined,
-      rating: admin.firestore.FieldValue.increment(
-        calculateRatingChange(isOWinner, isDrawResult)
-      ),
-      currentGameId: undefined,
-    } as any);
+    console.log(
+      `📊 Rating changes: PlayerX: ${playerXRatingChange}, PlayerO: ${playerORatingChange}`
+    );
 
-    // Save to Firestore history
-    await this.gameRepository.saveToHistory(game);
+    // Add rating changes to game object
+    game.playerXRatingChange = playerXRatingChange;
+    game.playerORatingChange = playerORatingChange;
+
+    // Execute all updates in a Firestore transaction for atomicity
+    await this.gameRepository.finalizeGameTransaction({
+      gameId: id,
+      gameData: game,
+      playerX,
+      playerO,
+      playerXUpdates: {
+        wins: isXWinner ? 1 : 0,
+        losses: isOWinner ? 1 : 0,
+        draws: isDrawResult ? 1 : 0,
+        ratingChange: playerXRatingChange,
+      },
+      playerOUpdates: {
+        wins: isOWinner ? 1 : 0,
+        losses: isXWinner ? 1 : 0,
+        draws: isDrawResult ? 1 : 0,
+        ratingChange: playerORatingChange,
+      },
+    });
 
     // Schedule cleanup of active game (10 seconds delay)
     setTimeout(async () => {
@@ -250,7 +257,7 @@ export class GameService {
       console.log(`🧹 Cleaned up game ${id} from active games`);
     }, 10000);
 
-    console.log(`✅ Game ${id} finalized`);
+    console.log(`✅ Game ${id} finalized with transaction`);
   }
 
   /**
@@ -262,17 +269,23 @@ export class GameService {
   async getUserGameHistory(userId: string, limit: number = 10): Promise<any> {
     const games = await this.gameRepository.getUserGameHistory(userId, limit);
 
-    return games.map((game) => ({
+    return games.map((game: any) => ({
       id: game.id,
       playerX: game.playerX,
       playerO: game.playerO,
       boardState: game.boardState,
       status: game.status,
       winner: game.winner,
+      playerXRatingChange: game.playerXRatingChange || 0,
+      playerORatingChange: game.playerORatingChange || 0,
       createdAt: game.createdAt,
       updatedAt: game.updatedAt,
       isWinner: game.winner === userId,
       isDraw: !game.winner,
+      ratingChange:
+        game.playerX === userId
+          ? game.playerXRatingChange || 0
+          : game.playerORatingChange || 0,
     }));
   }
 
