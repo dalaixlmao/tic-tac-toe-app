@@ -13,3 +13,6 @@ export * from "./controllers/matchmakingController";
 
 // Export game functions
 export * from "./controllers/gameController";
+
+// Export leaderboard functions
+export * from "./controllers/leaderboardController";
