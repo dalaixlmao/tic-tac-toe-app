@@ -591,57 +591,6 @@ service cloud.firestore {
 
 ---
 
-## 🤝 Contributing
-
-We welcome contributions! Please follow these guidelines:
-
-1. **Fork the repository**
-2. **Create a feature branch** (`git checkout -b feature/amazing-feature`)
-3. **Commit your changes** (`git commit -m 'Add amazing feature'`)
-4. **Push to the branch** (`git push origin feature/amazing-feature`)
-5. **Open a Pull Request**
-
-### Development Guidelines
-
-- Follow Flutter and Dart style guidelines
-- Write comprehensive tests for new features
-- Update documentation for API changes
-- Ensure all tests pass before submitting
-- Use meaningful commit messages
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## 👥 Team
-
-**Developed by** - [Your Name]
-- **Backend Architecture** - Firebase Cloud Functions & TypeScript
-- **Mobile Development** - Flutter & Dart
-- **Database Design** - Firestore & Realtime Database
-- **UI/UX Design** - Material Design 3
-
----
-
-## 📞 Support
-
-For support, email [your-email@example.com] or create an issue in the repository.
-
----
-
-## 🙏 Acknowledgments
-
-- **Firebase Team** - For providing excellent backend services
-- **Flutter Team** - For the amazing cross-platform framework
-- **Material Design** - For beautiful UI components and guidelines
-- **Open Source Community** - For inspiration and best practices
-
----
-
 <div align="center">
 
 **⭐ Star this repository if you found it helpful!**
