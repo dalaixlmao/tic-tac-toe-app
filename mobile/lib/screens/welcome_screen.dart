@@ -360,34 +360,34 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 100,
-          child: Text(
-            label,
-            style: const TextStyle(color: Color(0xFF023E8A), fontSize: 14),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF0077B6),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  // Widget _buildInfoRow(String label, String value) {
+  //   return Row(
+  //     crossAxisAlignment: CrossAxisAlignment.start,
+  //     children: [
+  //       SizedBox(
+  //         width: 100,
+  //         child: Text(
+  //           label,
+  //           style: const TextStyle(color: Color(0xFF023E8A), fontSize: 14),
+  //         ),
+  //       ),
+  //       Expanded(
+  //         child: Text(
+  //           value,
+  //           style: const TextStyle(
+  //             fontSize: 14,
+  //             fontWeight: FontWeight.w500,
+  //             color: Color(0xFF0077B6),
+  //           ),
+  //         ),
+  //       ),
+  //     ],
+  //   );
+  // }
 
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
-  }
+  // String _formatDate(DateTime date) {
+  //   return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
+  // }
 
   Widget _buildUnauthenticatedView() {
     return FadeTransition(
